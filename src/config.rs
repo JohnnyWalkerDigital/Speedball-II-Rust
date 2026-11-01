@@ -43,6 +43,8 @@ pub struct Config {
     pub extract: Option<PathBuf>,
     /// Take the graphics from this asset pack instead of the originals.
     pub assets: Option<PathBuf>,
+    /// The teams people play have every skill at its maximum.
+    pub cheat: bool,
 }
 
 pub const TEAM_COUNT: usize = 16;
@@ -107,6 +109,7 @@ impl Config {
                 "--save-disk" => config.save_disk = PathBuf::from(value("--save-disk")?),
                 "--extract" => config.extract = Some(PathBuf::from(value("--extract")?)),
                 "--assets" => config.assets = Some(PathBuf::from(value("--assets")?)),
+                "--cheat" => config.cheat = true,
                 other => return Err(format!("unknown argument `{other}`")),
             }
         }
@@ -132,6 +135,7 @@ impl Default for Config {
             save_disk: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("saves/save-disk.adf"),
             extract: None,
             assets: None,
+            cheat: false,
         }
     }
 }

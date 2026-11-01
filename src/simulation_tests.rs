@@ -8,6 +8,8 @@ use std::rc::Rc;
 use crate::config::{Config, GameMode, Platform};
 use crate::data::{addr, GameFiles, Rom};
 use crate::game::entity::Entity;
+use crate::game::player::PlayerId;
+use crate::game::roster::{Skills, MAX_SKILL};
 use crate::game::{Match, MatchSetup};
 use crate::graphics::{Assets, Canvas};
 use crate::render::MatchRenderer;
@@ -493,6 +495,33 @@ fn substitutions_change_the_squad_for_good() {
         return;
     }
     panic!("no substitution in 40 matches");
+}
+
+#[test]
+fn the_cheat_maxes_the_skills_of_the_teams_people_play() {
+    let Some(h) = load(Platform::Amiga) else {
+        return;
+    };
+    for (mode, cheating) in [
+        (GameMode::Knockout, [true, false]),
+        (GameMode::TwoPlayers, [true, true]),
+        (GameMode::Demo, [false, false]),
+    ] {
+        let config = Config {
+            cheat: true,
+            ..config(Platform::Amiga, mode, 1)
+        };
+        let game = Match::new(MatchSetup::from_config(&h.rom, &config), Rc::clone(&h.rom));
+        for team1 in [true, false] {
+            let maxed = PlayerId::team(team1)
+                .all(|p| game.players[p].attributes.skills == Skills::uniform(MAX_SKILL));
+            assert_eq!(
+                maxed,
+                cheating[usize::from(!team1)],
+                "{mode:?}, team 1: {team1}"
+            );
+        }
+    }
 }
 
 /// Prints a fingerprint of every frame drawn and sound requested over many

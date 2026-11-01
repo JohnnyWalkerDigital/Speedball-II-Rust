@@ -5,7 +5,7 @@ use super::career::BRUTAL_DELUXE_INDEX;
 use super::geometry::PerTeam;
 use super::player::{Player, PlayerId};
 use super::rng::Rng;
-use super::roster::{Attributes, Person, Roster, Skills, Team};
+use super::roster::{Attributes, Person, Roster, Skills, Team, MAX_SKILL};
 use super::squad;
 use super::text::{TextId, TextPanel};
 use crate::config::{Config, GameMode, TEAM_COUNT};
@@ -211,12 +211,15 @@ impl MatchSetup {
     pub fn from_config(rom: &Rom, config: &Config) -> Self {
         let mut seeds = SplitMix64(config.seed);
         let rng = Rng::new(seeds.next_u31(), seeds.next_u31());
-        let rules = match config.mode.unwrap_or(GameMode::Knockout) {
+        let mut rules = match config.mode.unwrap_or(GameMode::Knockout) {
             GameMode::Knockout => knockout(rom, &mut seeds, config),
             GameMode::Practice => practice(rom, config),
             GameMode::TwoPlayers => two_players(rom, config),
             GameMode::Demo => demo(rom, config),
         };
+        if config.cheat {
+            cheat(&mut rules, config.mode.unwrap_or(GameMode::Knockout));
+        }
         Self::assemble(rom, rules, rng)
     }
 
@@ -333,6 +336,20 @@ fn demo(rom: &Rom, config: &Config) -> MatchRules {
         rules.team2.team = league_team(rom, team2);
     }
     rules
+}
+
+/// `--cheat`: player 1's team, and player 2's in a two-player match,
+/// start with every skill at its maximum.
+fn cheat(rules: &mut MatchRules, mode: GameMode) {
+    let max = || SquadSkills::Uniform(MAX_SKILL);
+    match mode {
+        GameMode::Knockout | GameMode::Practice => rules.team1.skills = max(),
+        GameMode::TwoPlayers => {
+            rules.team1.skills = max();
+            rules.team2.skills = max();
+        }
+        GameMode::Demo => {}
+    }
 }
 
 fn random_distinct_teams(seeds: &mut SplitMix64, config: &Config) -> (usize, usize) {

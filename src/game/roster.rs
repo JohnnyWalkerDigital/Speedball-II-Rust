@@ -64,6 +64,9 @@ impl From<Skills> for [i32; 8] {
     }
 }
 
+/// The top of the skill curves, where equipment puts a skill.
+pub const MAX_SKILL: i32 = 250;
+
 impl Skills {
     pub fn uniform(value: i32) -> Self {
         Self::from_array([value; 8])

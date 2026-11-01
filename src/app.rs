@@ -251,6 +251,7 @@ fn play_with_menus(
     }
     let save_disk = SaveDisk::new(&config.save_disk);
     let mut game = Game::new(rom, ram, menus, renderer, save_disk, config.seed);
+    game.cheat = config.cheat;
     flow::run(&mut ui, &mut game);
     Ok(())
 }

@@ -27,6 +27,7 @@ use crate::game::events::Sound;
 use crate::game::geometry::{PerTeam, Side};
 use crate::game::league::ScoresTable;
 use crate::game::rng::Rng;
+use crate::game::roster::MAX_SKILL;
 use crate::game::setup::{MatchRules, SquadSkills};
 use crate::game::squad::Market;
 use crate::game::squad::{self, Competition};
@@ -96,6 +97,8 @@ pub struct Game {
     /// Where the manager screens' cursors were left.
     pub cursors: Cursors,
     pub save_disk: SaveDisk,
+    /// Squads start with every skill at its maximum (`--cheat`).
+    pub cheat: bool,
     seed: u64,
 }
 
@@ -144,8 +147,16 @@ impl Game {
             manager_tables,
             cursors: Cursors::default(),
             save_disk,
+            cheat: false,
             seed,
         }
+    }
+
+    /// Sets every skill in a human squad to `value`, or to the maximum
+    /// with `--cheat`.
+    fn init_squad(&mut self, side: Side, value: u8) {
+        let value = if self.cheat { MAX_SKILL as u8 } else { value };
+        self.career.init_squad(side, value);
     }
 
     /// A new seed for each match. (The original's random numbers carried on
@@ -342,7 +353,7 @@ pub(super) fn wait_fire(ui: &mut Ui) -> Flow {
 
 /// Knockout, league, cup or practice.
 fn one_player(ui: &mut Ui, game: &mut Game) -> Flow {
-    game.career.init_squad(Side::Team1, squad::ONE_PLAYER_SKILL);
+    game.init_squad(Side::Team1, squad::ONE_PLAYER_SKILL);
     game.manager_mode = false;
     game.one_player = true;
     match list_menu(ui, game, &game.text.menus.one_player)? {
@@ -401,8 +412,8 @@ fn practice(ui: &mut Ui, game: &mut Game) -> Flow {
 fn two_players(ui: &mut Ui, game: &mut Game) -> Flow {
     game.career.clear_records();
     game.career.set_cash_cap(cash_cap::TWO_PLAYERS);
-    game.career.init_squad(Side::Team1, squad::TWO_PLAYER_SKILL);
-    game.career.init_squad(Side::Team2, squad::TWO_PLAYER_SKILL);
+    game.init_squad(Side::Team1, squad::TWO_PLAYER_SKILL);
+    game.init_squad(Side::Team2, squad::TWO_PLAYER_SKILL);
     game.manager_mode = false;
     game.one_player = false;
     let matches = list_menu(ui, game, &game.text.menus.two_players)? * 2 + 1;

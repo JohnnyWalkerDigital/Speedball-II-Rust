@@ -701,6 +701,26 @@ fn the_knockout_gym_trains_the_squad_for_the_match() {
 }
 
 #[test]
+fn the_cheat_starts_the_squad_on_the_maximum() {
+    let Some(mut game) = load_game() else { return };
+    game.cheat = true;
+    let mut host = ScriptedHost::new(60, |m| {
+        if at(m, 6.0) {
+            return None; // On the next fixture.
+        }
+        Some(if at(m, 2.0) || at(m, 4.0) {
+            press(FIRE_1) // 1 player, knockout
+        } else {
+            vec![]
+        })
+    });
+    flow::run(&mut Ui::new(&mut host), &mut game);
+    for player in &game.career.squads.team1 {
+        assert_eq!(player.skills, [250; 8], "{player:?}");
+    }
+}
+
+#[test]
 fn a_league_saved_from_the_manager_screen_loads_back() {
     use crate::game::career::TeamId;
     use crate::game::save::{Progress, SaveGame};
