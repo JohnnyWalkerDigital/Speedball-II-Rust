@@ -10,8 +10,8 @@ The game's graphics, tables, words and sound are not included. It reads
 them from your own copy of the original game, so you need its files before
 it will run.
 
-**No copyrightable assets or code are included in this repository. Speedball II
-is copyright The Bitmap Brothers.**
+**No copyrightable assets are included in this repository. Speedball II
+is copyright The Bitmap Brothers/Rebellion.**
 
 ## Getting started
 
