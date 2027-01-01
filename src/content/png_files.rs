@@ -147,9 +147,9 @@ pub fn read_indexed(path: &Path) -> Result<Indexed, ContentError> {
         .palette
         .as_deref()
         .unwrap_or_default()
-        .chunks_exact(3)
-        .map(|rgb| [rgb[0], rgb[1], rgb[2]])
-        .collect();
+        .as_chunks()
+        .0
+        .to_vec();
     Ok(Indexed {
         width,
         height,

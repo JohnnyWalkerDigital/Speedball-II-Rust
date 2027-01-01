@@ -262,8 +262,10 @@ impl SavedReplay {
         let at = Self::SERIAL_AT;
         Some(Self {
             entries: bytes[..at]
-                .chunks_exact(4)
-                .map(|e| u32::from_be_bytes(e.try_into().expect("four bytes")))
+                .as_chunks()
+                .0
+                .iter()
+                .map(|&e| u32::from_be_bytes(e))
                 .collect(),
             serial: u32::from_be_bytes(bytes[at..at + 4].try_into().expect("four bytes")),
             tail: entry(word(at + 4))?,

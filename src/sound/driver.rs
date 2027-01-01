@@ -249,7 +249,7 @@ impl Driver {
     /// Fills `out` with interleaved stereo samples, stepping the driver at
     /// 50 Hz of audio time like the vertical-blank interrupt.
     pub fn render(&mut self, out: &mut [f32]) {
-        for frame in out.chunks_exact_mut(2) {
+        for frame in out.as_chunks_mut::<2>().0 {
             if self.samples_until_tick == 0 {
                 self.update_channels();
                 self.samples_until_tick = self.samples_per_tick;

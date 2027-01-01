@@ -55,7 +55,9 @@ impl<'a> Overlays<'a> {
     /// Finds the directory sector. `None` if the image has none.
     pub fn new(disk: &'a [u8]) -> Option<Self> {
         let directory = disk
-            .chunks_exact(SECTOR_SIZE)
+            .as_chunks::<SECTOR_SIZE>()
+            .0
+            .iter()
             .position(|sector| sector.starts_with(DIRECTORY_MAGIC))?
             * SECTOR_SIZE;
         Some(Self { disk, directory })

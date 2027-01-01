@@ -54,7 +54,7 @@ pub fn read_mono(file: &[u8]) -> Result<Vec<u8>, String> {
             b"data" => {
                 return match bits {
                     Some(8) => Ok(body.iter().map(|&b| b.wrapping_sub(128)).collect()),
-                    Some(16) => Ok(body.chunks_exact(2).map(|s| s[1]).collect()),
+                    Some(16) => Ok(body.as_chunks::<2>().0.iter().map(|s| s[1]).collect()),
                     Some(bits) => Err(format!("has {bits}-bit samples; use 8 or 16")),
                     None => Err("has no format before its data".into()),
                 };

@@ -238,7 +238,7 @@ impl Electrobounces {
 impl Match {
     fn ball_is_free_or_being_thrown(&self) -> bool {
         self.holder
-            .map_or(true, |holder| self.entity(holder).think == Think::Throw)
+            .is_none_or(|holder| self.entity(holder).think == Think::Throw)
     }
 
     pub(crate) fn arena_check_star_hit(&mut self) {

@@ -49,7 +49,9 @@ impl MenuTables {
             market: ram.market(),
             upgrades: ram.upgrades(),
             other_results: results
-                .chunks_exact(16 * 16 * 2)
+                .as_chunks::<{ 16 * 16 * 2 }>()
+                .0
+                .iter()
                 .map(|table| {
                     std::array::from_fn(|team1| {
                         std::array::from_fn(|team2| {

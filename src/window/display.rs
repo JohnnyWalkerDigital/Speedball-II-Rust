@@ -424,7 +424,9 @@ mod tests {
         for y in 0..size.1 as usize {
             let line = &data[y * row as usize..][..size.0 as usize * 4];
             pixels.extend(
-                line.chunks_exact(4)
+                line.as_chunks::<4>()
+                    .0
+                    .iter()
                     .map(|b| u32::from_le_bytes([b[0], b[1], b[2], 0])),
             );
         }

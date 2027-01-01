@@ -91,7 +91,7 @@ fn chunk<'a>(bytes: &'a [u8], name: &[u8; 4]) -> Option<&'a [u8]> {
 /// `0xRR 0xGG 0xBB` becomes `0x0RGB`, keeping the top four bits of each.
 fn color_words(cmap: &[u8]) -> ColorWords {
     let mut words = [0; 32];
-    for (word, rgb) in words.iter_mut().zip(cmap.chunks_exact(3)) {
+    for (word, rgb) in words.iter_mut().zip(cmap.as_chunks::<3>().0) {
         *word = color_word([rgb[0], rgb[1], rgb[2]]);
     }
     words
@@ -113,7 +113,7 @@ fn unpack_byte_run(packed: &[u8], wanted: usize) -> Result<Vec<u8>, IlbmError> {
             128 => {}
             _ => {
                 let value = bytes.next().ok_or(IlbmError::Truncated)?;
-                out.extend(std::iter::repeat(value).take(257 - usize::from(n)));
+                out.extend(std::iter::repeat_n(value, 257 - usize::from(n)));
             }
         }
     }

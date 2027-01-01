@@ -198,11 +198,10 @@ fn amiga_sector(raw: &[u8], track: usize) -> Result<(usize, Vec<u8>), IpfError> 
 
 /// Longs from their odd bits and even bits, 16 of each per long.
 fn join(odd: &[u8], even: &[u8]) -> Vec<u32> {
-    odd.chunks_exact(2)
-        .zip(even.chunks_exact(2))
-        .map(|(o, e)| {
-            spread(u16::from_be_bytes([o[0], o[1]])) << 1 | spread(u16::from_be_bytes([e[0], e[1]]))
-        })
+    let (odd, even) = (odd.as_chunks().0, even.as_chunks().0);
+    odd.iter()
+        .zip(even)
+        .map(|(&o, &e)| spread(u16::from_be_bytes(o)) << 1 | spread(u16::from_be_bytes(e)))
         .collect()
 }
 
@@ -210,8 +209,10 @@ fn join(odd: &[u8], even: &[u8]) -> Vec<u32> {
 /// which leaves the data bits XORed in place.
 fn checksum(raw: &[u8]) -> u32 {
     let xor = raw
-        .chunks_exact(2)
-        .fold(0, |x, w| x ^ u16::from_be_bytes([w[0], w[1]]));
+        .as_chunks()
+        .0
+        .iter()
+        .fold(0, |x, &w| x ^ u16::from_be_bytes(w));
     spread(xor)
 }
 
