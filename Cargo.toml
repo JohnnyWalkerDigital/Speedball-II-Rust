@@ -2,7 +2,8 @@
 name = "speedball2-rs"
 version = "0.1.0"
 edition = "2021"
-rust-version = "1.80"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
 description = "Rust port of a reverse-engineered Speedball 2 match engine"
 
 [[bin]]

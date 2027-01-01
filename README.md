@@ -10,12 +10,12 @@ The game's graphics, tables, words and sound are not included. It reads
 them from your own copy of the original game, so you need its files before
 it will run.
 
-**No copyrightable assets are included in this repository. Speedball II
+**No Speedball II assets are included in this repository. Speedball II
 is copyright The Bitmap Brothers/Rebellion.**
 
 ## Getting started
 
-You need [Rust](https://www.rust-lang.org/tools/install) 1.80 or later, and
+You need [Rust](https://www.rust-lang.org/tools/install) 1.90 or later, and
 an image of your own copy of the original Amiga disk as a `.ipf` file, as
 imaged by the Software Preservation Society (SPS).
 
@@ -568,3 +568,13 @@ Sound driver:
 - An envelope release time of 0xFF is compared as a signed byte, so it means
   "never release".
 - Refused sounds are recorded in a table nothing ever reads.
+
+## Licence
+
+The port's code is free software: you can redistribute it and change it
+under the terms of the GNU General Public License, version 2 or (at your
+option) any later version; see `LICENSE`. It comes with no warranty.
+
+The shaders in `shaders/` are by guest.r and others, under the same
+licence. The licence covers neither Speedball II itself nor anything the
+port reads or extracts from your copy of it.
