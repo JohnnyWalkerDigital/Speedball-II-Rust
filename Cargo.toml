@@ -21,6 +21,10 @@ wgpu = "30.0.1"
 winit = "0.30.13"
 pollster = "1.0.1"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["CGColorSpace"] }
+objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["CAMetalLayer", "objc2-core-graphics"] }
+
 [profile.dev]
 # The engine decodes ~1 MB of bitplanes at startup; keep debug builds snappy.
 opt-level = 1

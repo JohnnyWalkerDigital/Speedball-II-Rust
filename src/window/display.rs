@@ -222,6 +222,22 @@ pub fn picture(size: (u32, u32), any_scale: bool) -> [f32; 4] {
     ]
 }
 
+/// Tells a Mac that the window's colours are sRGB. `wgpu` leaves that
+/// unsaid, and a Mac then shows them as the screen's own, which on a
+/// wide-gamut screen makes them too strong, reds and oranges most of all.
+/// Configuring the surface forgets it.
+#[cfg(target_os = "macos")]
+fn declare_srgb(surface: &wgpu::Surface) {
+    use objc2_core_graphics::{kCGColorSpaceSRGB, CGColorSpace};
+    // SAFETY: the surface is not destroyed through the handle, and the name
+    // is one of the system's constants.
+    let (surface, name) = unsafe { (surface.as_hal::<wgpu::hal::api::Metal>(), kCGColorSpaceSRGB) };
+    if let Some(surface) = surface {
+        let srgb = CGColorSpace::with_name(Some(name));
+        surface.render_layer().lock().setColorspace(srgb.as_deref());
+    }
+}
+
 /// A window's surface with its renderer.
 pub struct Display {
     surface: wgpu::Surface<'static>,
@@ -262,18 +278,25 @@ impl Display {
             view_formats: vec![],
         };
         let renderer = Renderer::new(&adapter, format, look)?;
-        surface.configure(renderer.device(), &config);
-        Ok(Self {
+        let display = Self {
             surface,
             config,
             renderer,
-        })
+        };
+        display.configure();
+        Ok(display)
+    }
+
+    fn configure(&self) {
+        self.surface.configure(self.renderer.device(), &self.config);
+        #[cfg(target_os = "macos")]
+        declare_srgb(&self.surface);
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
         self.config.width = width.max(1);
         self.config.height = height.max(1);
-        self.surface.configure(self.renderer.device(), &self.config);
+        self.configure();
     }
 
     /// Shows `canvas`. A frame the surface can't take (hidden, or being
@@ -283,7 +306,7 @@ impl Display {
             wgpu::CurrentSurfaceTexture::Success(texture)
             | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
             wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
-                self.surface.configure(self.renderer.device(), &self.config);
+                self.configure();
                 return;
             }
             _ => return,

@@ -2677,6 +2677,8 @@ version = "0.1.0"
 dependencies = [
  "gilrs",
  "librashader",
+ "objc2-core-graphics",
+ "objc2-quartz-core 0.3.2",
  "png 0.17.16",
  "pollster",
  "rodio",
