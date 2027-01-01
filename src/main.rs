@@ -8,6 +8,7 @@
 //! - `render`: drawing a match onto a framebuffer
 //! - `sound`: the original sound driver and an Amiga sound-chip emulation
 //! - `window`: the window on the GPU, the CRT look and the keyboard
+//! - `pads`: controllers
 //! - `app`: running the game in the window, with sound and timing
 
 mod app;
@@ -19,6 +20,7 @@ mod front_end_tests;
 mod game;
 mod graphics;
 mod menu;
+mod pads;
 mod render;
 #[cfg(test)]
 mod simulation_tests;

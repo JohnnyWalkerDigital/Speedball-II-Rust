@@ -56,7 +56,8 @@ cargo run --release -- --mode two-players --team2 5
 Options (`--help` lists them all): `--mode knockout|two-players|practice|demo`,
 `--team1/--team2 <0-15>` (with `--mode`), `--seed <n>` (same seed, same
 matches), `--window` (start in a window), `--scale 1|2|4|8` (the same, at
-that size), `--crt rgb|rf|off`, `--shader <file>`, `--data <dir>`, `--mute`.
+that size), `--crt rgb|rf|off`, `--shader <file>`, `--data <dir>`, `--mute`,
+`--no-gamepad`.
 
 | Keys | Action |
 | --- | --- |
@@ -67,6 +68,18 @@ that size), `--crt rgb|rf|off`, `--shader <file>`, `--data <dir>`, `--mute`.
 | 1-9 | During a goal replay: save it to that slot |
 | Esc | Leave a match or menu for the main menu; during a goal replay, end it; on the main menu, quit |
 | Ctrl+Cmd+F on a Mac, F11 elsewhere | Switch fullscreen on or off |
+
+Controllers work beside the keyboard, and can be plugged in at any time. The
+first one used is team 1 (and the menus), the next team 2; unplugging one
+frees its place.
+
+| Controller | Action |
+| --- | --- |
+| D-pad or left stick | Move |
+| A (Cross) | Fire: the Amiga's joystick had only one button |
+| Start | Pause |
+| Right shoulder (RB, R1) | F: fast forward, or the original's speed up |
+| Back (Share, Create, -) | Esc |
 
 With `--mode knockout`, both teams are computer controlled until you touch a
 team's controls.
@@ -368,7 +381,7 @@ guest.r's `crt-guest-advanced-pal` shader.
   320 by 200 shape, centred in the window with black around it.
 - If a shader can't be loaded or the GPU rejects it, the game says so and
   falls back to plain pixels.
-- The keyboard repeats held keys itself (half a second, then every 33 ms),
+- Held keys and directions repeat by the port's own clock (half a second, then every 33 ms),
   so the menus feel the same on every system.
 
 The rest of `shaders/` is unchanged from slang-shaders (commit `a02157c`),
@@ -440,6 +453,7 @@ renders a test card through both CRT looks on the GPU (saved as BMPs with
 | `menu/manager/` | Manager screens: a session's view and drawing, the keypad and its keys, the squad table, transfers and the gym |
 | `sound/` | The Amiga sound driver and sound chip, and the sound data in packs |
 | `window/` | The window on the GPU, the CRT look, the plain fallback and key repeat |
+| `pads.rs` | Controllers, as the same button events as the keyboard's |
 | `app.rs` | Running the game in the window: loading, key bindings, sound, timing and the command-line modes |
 
 Design choices:

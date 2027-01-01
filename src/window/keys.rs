@@ -28,21 +28,21 @@ impl<K: Copy + PartialEq> Default for KeyRepeat<K> {
 
 impl<K: Copy + PartialEq> KeyRepeat<K> {
     /// The key changes since the last frame (`true` for down), as events:
-    /// fresh presses, then repeats of keys held long enough, then releases.
+    /// fresh presses and releases as they happened, then repeats of keys held
+    /// long enough.
     /// A key pressed and released within one frame still counts as a press.
     pub fn update(&mut self, changes: &[(K, bool)], now: Instant) -> Vec<KeyEvent<K>> {
-        let mut presses = Vec::new();
-        let mut releases = Vec::new();
+        let mut events = Vec::new();
         for &(key, down) in changes {
             let held = self.held.iter().position(|&(k, _)| k == key);
             match (down, held) {
                 (true, None) => {
                     self.held.push((key, now + DELAY));
-                    presses.push(KeyEvent::Pressed { key, repeat: false });
+                    events.push(KeyEvent::Pressed { key, repeat: false });
                 }
                 (false, Some(index)) => {
                     self.held.remove(index);
-                    releases.push(KeyEvent::Released(key));
+                    events.push(KeyEvent::Released(key));
                 }
                 // The operating system's own repeats, or a release of a key
                 // pressed before the window had focus.
@@ -50,20 +50,19 @@ impl<K: Copy + PartialEq> KeyRepeat<K> {
             }
         }
         for (key, next) in &mut self.held {
-            let fresh = presses.contains(&KeyEvent::Pressed {
+            let fresh = events.contains(&KeyEvent::Pressed {
                 key: *key,
                 repeat: false,
             });
             if !fresh && now >= *next {
                 *next = now + RATE;
-                presses.push(KeyEvent::Pressed {
+                events.push(KeyEvent::Pressed {
                     key: *key,
                     repeat: true,
                 });
             }
         }
-        presses.extend(releases);
-        presses
+        events
     }
 
     /// Forgets every key, as when the window loses focus.
@@ -105,6 +104,15 @@ mod tests {
         let mut keys = KeyRepeat::default();
         let events = keys.update(&[('a', true), ('a', false)], Instant::now());
         assert_eq!(events, [pressed('a', false), KeyEvent::Released('a')]);
+    }
+
+    #[test]
+    fn a_key_let_go_and_pressed_again_within_one_frame_stays_held() {
+        let start = Instant::now();
+        let mut keys = KeyRepeat::default();
+        keys.update(&[('a', true)], start);
+        let events = keys.update(&[('a', false), ('a', true)], start);
+        assert_eq!(events, [KeyEvent::Released('a'), pressed('a', false)]);
     }
 
     #[test]

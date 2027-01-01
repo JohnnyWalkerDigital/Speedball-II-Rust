@@ -122,6 +122,11 @@ impl Window {
         Ok(events)
     }
 
+    /// Whether key presses come to this window.
+    pub fn has_focus(&self) -> bool {
+        self.state.window.as_ref().is_some_and(|w| w.has_focus())
+    }
+
     pub fn set_title(&self, title: &str) {
         if let Some(window) = &self.state.window {
             window.set_title(title);

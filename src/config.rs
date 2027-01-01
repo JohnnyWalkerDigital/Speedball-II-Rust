@@ -36,6 +36,8 @@ pub struct Config {
     /// The window's size, out of fullscreen.
     pub scale: u8,
     pub fullscreen: bool,
+    /// Play with controllers, if there are any.
+    pub pads: bool,
     pub team1: Option<usize>,
     pub team2: Option<usize>,
     /// Write the Amiga sound samples here as WAV files instead of playing.
@@ -76,6 +78,7 @@ OPTIONS:
     --export-sounds <DIR>  Save the raw instrument samples, and every game sound
                            rendered through the driver, as WAV files and exit
     --mute                 No sound
+    --no-gamepad           Ignore controllers
     --save-disk <FILE>     Save disk image for leagues and cups
                            (default: saves/save-disk.adf)
     --extract <DIR>        Write the graphics as an editable asset pack of
@@ -86,6 +89,9 @@ OPTIONS:
 CONTROLS:
     Player 1: arrow keys + Space / Right Ctrl (also drives the menus)
     Player 2: W A S D + Left Shift / Left Ctrl
+    Controllers: the first one used is player 1, the next player 2.
+    D-pad or left stick + A (Cross); Start pauses, the right shoulder fast
+    forwards, and Back (Share, Create, -) is Esc.
     With --mode, touching a team's controls takes it over from the computer.
     In a match: P pause, N step one frame while paused, F fast forward.
     Esc: leave a match or menu; on the main menu, quit.
@@ -112,6 +118,7 @@ impl Config {
                         .map_err(|_| "--seed must be a number".to_string())?;
                 }
                 "--window" => config.fullscreen = false,
+                "--no-gamepad" => config.pads = false,
                 "--scale" => {
                     config.scale = parse_scale(&value("--scale")?)?;
                     config.fullscreen = false;
@@ -146,6 +153,7 @@ impl Default for Config {
             seed: time_seed(),
             scale: 4,
             fullscreen: true,
+            pads: true,
             team1: None,
             team2: None,
             export_sounds: None,

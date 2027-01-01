@@ -25,6 +25,7 @@ use crate::menu::intro::{self, IntroAssets};
 use crate::menu::play::{run_match, Controls};
 use crate::menu::ram::MenuRam;
 use crate::menu::ui::Ui;
+use crate::pads::Pads;
 use crate::render::MatchRenderer;
 use crate::sound::data::{SoundContent, SoundData};
 use crate::sound::SoundOutput;
@@ -339,6 +340,7 @@ fn start_sound(ram: Vec<u8>) -> Option<SoundOutput> {
 /// A window paced to the game's clock.
 struct WindowHost {
     window: Window,
+    pads: Pads,
     sound: Option<SoundBanks>,
     title: String,
     status: String,
@@ -355,6 +357,11 @@ impl WindowHost {
         })?;
         Ok(Self {
             window,
+            pads: if config.pads {
+                Pads::open()
+            } else {
+                Pads::off()
+            },
             sound,
             title: title.to_string(),
             status: String::new(),
@@ -363,23 +370,28 @@ impl WindowHost {
     }
 }
 
-/// The game's buttons for a key's presses and release.
-fn button_events(events: Vec<KeyEvent<Key>>) -> Vec<ButtonEvent> {
-    let mut buttons = Vec::new();
-    for event in events {
-        let (key, make): (Key, &dyn Fn(Button) -> ButtonEvent) = match event {
-            KeyEvent::Pressed { key, repeat } => (key, &move |button| ButtonEvent {
-                button,
-                pressed: true,
-                repeat,
-            }),
-            KeyEvent::Released(key) => (key, &ButtonEvent::release),
-        };
-        for &(_, button) in BINDINGS.iter().filter(|(k, _)| *k == key) {
-            buttons.push(make(button));
-        }
+/// A key's presses and release, as the buttons it stands for.
+fn bound(event: KeyEvent<Key>) -> impl Iterator<Item = KeyEvent<Button>> {
+    let (KeyEvent::Pressed { key, .. } | KeyEvent::Released(key)) = event;
+    let buttons = BINDINGS.iter().filter(move |(k, _)| *k == key);
+    buttons.map(move |&(_, button)| match event {
+        KeyEvent::Pressed { repeat, .. } => KeyEvent::Pressed {
+            key: button,
+            repeat,
+        },
+        KeyEvent::Released(_) => KeyEvent::Released(button),
+    })
+}
+
+fn button_event(event: KeyEvent<Button>) -> ButtonEvent {
+    match event {
+        KeyEvent::Pressed { key, repeat } => ButtonEvent {
+            button: key,
+            pressed: true,
+            repeat,
+        },
+        KeyEvent::Released(button) => ButtonEvent::release(button),
     }
-    buttons
 }
 
 impl Host for WindowHost {
@@ -393,7 +405,9 @@ impl Host for WindowHost {
             .window
             .show(frame, self.next_frame)
             .map_err(|window::Closed| Closed)?;
-        Ok(button_events(events))
+        let pads = self.pads.events(self.window.has_focus(), Instant::now());
+        let keys = events.into_iter().flat_map(bound);
+        Ok(keys.chain(pads).map(button_event).collect())
     }
 
     fn play_sound(&mut self, sound: Sound) {
