@@ -33,7 +33,9 @@ pub struct Config {
     /// Skip the menus and play one match of this kind.
     pub mode: Option<GameMode>,
     pub seed: u64,
+    /// The window's size, out of fullscreen.
     pub scale: u8,
+    pub fullscreen: bool,
     pub team1: Option<usize>,
     pub team2: Option<usize>,
     /// Write the Amiga sound samples here as WAV files instead of playing.
@@ -65,7 +67,8 @@ OPTIONS:
     --team1 <0-15>         With --mode: team for player 1 (default: random)
     --team2 <0-15>         With --mode: team for player 2 (default: random)
     --seed <N>             Random seed, for reproducible matches
-    --scale <1|2|4|8>      Window scale (default: 4)
+    --window               Start in a window rather than fullscreen
+    --scale <1|2|4|8>      Start in a window of this scale (default: 4)
     --crt <rgb|rf|off>     Look like a PAL television connected by RGB or by
                            RF, or show plain pixels (default: rgb)
     --shader <FILE>        Look like another RetroArch preset (.slangp)
@@ -85,7 +88,8 @@ CONTROLS:
     Player 2: W A S D + Left Shift / Left Ctrl
     With --mode, touching a team's controls takes it over from the computer.
     In a match: P pause, N step one frame while paused, F fast forward.
-    Esc: leave a match or menu; on the main menu, quit.";
+    Esc: leave a match or menu; on the main menu, quit.
+    Ctrl+Cmd+F on a Mac, F11 elsewhere: switch fullscreen on or off.";
 
 impl Config {
     /// Parses arguments. `Ok(None)` means help was requested.
@@ -107,7 +111,11 @@ impl Config {
                         .parse()
                         .map_err(|_| "--seed must be a number".to_string())?;
                 }
-                "--scale" => config.scale = parse_scale(&value("--scale")?)?,
+                "--window" => config.fullscreen = false,
+                "--scale" => {
+                    config.scale = parse_scale(&value("--scale")?)?;
+                    config.fullscreen = false;
+                }
                 "--data" => config.data_dir = PathBuf::from(value("--data")?),
                 "--export-sounds" => {
                     config.export_sounds = Some(PathBuf::from(value("--export-sounds")?));
@@ -137,6 +145,7 @@ impl Default for Config {
             mode: None,
             seed: time_seed(),
             scale: 4,
+            fullscreen: true,
             team1: None,
             team2: None,
             export_sounds: None,
@@ -219,6 +228,10 @@ mod tests {
         assert_eq!(config.seed, 7);
         assert_eq!(config.team1, Some(3));
         assert_eq!(config.look, Some(Look::Rgb));
+        assert!(config.fullscreen);
+        for windowed in [&["--window"][..], &["--scale", "2"]] {
+            assert!(!parse(windowed).unwrap().unwrap().fullscreen);
+        }
         let plain = parse(&["--crt", "off"]).unwrap().unwrap();
         assert_eq!(plain.look, None);
     }

@@ -17,9 +17,9 @@ use winit::application::ApplicationHandler;
 use winit::dpi::LogicalSize;
 use winit::event::{ElementState, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::platform::pump_events::EventLoopExtPumpEvents;
-use winit::window::{Window as WinitWindow, WindowId};
+use winit::window::{Fullscreen, Window as WinitWindow, WindowId};
 
 use self::display::Display;
 use self::keys::{KeyEvent, KeyRepeat};
@@ -39,6 +39,7 @@ pub struct Options {
     /// The window's size, in multiples of the frame (in the system's
     /// points, so a Retina screen has twice the pixels).
     pub scale: u8,
+    pub fullscreen: bool,
     /// The CRT look; plain pixels without.
     pub look: Option<Look>,
 }
@@ -56,6 +57,7 @@ struct State {
     display: Option<Display>,
     error: Option<String>,
     changes: Vec<(KeyCode, bool)>,
+    modifiers: ModifiersState,
     focus_lost: bool,
     closed: bool,
 }
@@ -71,6 +73,7 @@ impl Window {
                 display: None,
                 error: None,
                 changes: Vec::new(),
+                modifiers: ModifiersState::empty(),
                 focus_lost: false,
                 closed: false,
             },
@@ -130,6 +133,41 @@ impl Window {
     }
 }
 
+/// The system's shortcut for fullscreen: Ctrl+Cmd+F on a Mac, F11
+/// elsewhere.
+fn is_fullscreen_shortcut(code: KeyCode, modifiers: ModifiersState) -> bool {
+    if cfg!(target_os = "macos") {
+        code == KeyCode::KeyF && modifiers == ModifiersState::CONTROL | ModifiersState::SUPER
+    } else {
+        code == KeyCode::F11
+    }
+}
+
+fn fullscreen(on: bool) -> Option<Fullscreen> {
+    on.then_some(Fullscreen::Borderless(None))
+}
+
+impl State {
+    fn toggle_fullscreen(&self) {
+        if let Some(window) = &self.window {
+            window.set_fullscreen(fullscreen(window.fullscreen().is_none()));
+        }
+    }
+
+    fn key(&mut self, code: KeyCode, pressed: bool) {
+        if pressed && is_fullscreen_shortcut(code, self.modifiers) {
+            self.toggle_fullscreen();
+            return;
+        }
+        // Cmd and the Windows key make shortcuts, not moves; and a Mac does
+        // not say when a key pressed with Cmd is let go.
+        if pressed && self.modifiers.super_key() {
+            return;
+        }
+        self.changes.push((code, pressed));
+    }
+}
+
 impl ApplicationHandler for State {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -154,6 +192,9 @@ impl ApplicationHandler for State {
             Ok(display) => self.display = Some(display),
             Err(error) => self.error = Some(error),
         }
+        // Only now, so that it has a size to go back to.
+        window.set_fullscreen(fullscreen(self.options.fullscreen));
+        window.set_cursor_visible(!self.options.fullscreen);
         self.window = Some(window);
     }
 
@@ -164,17 +205,43 @@ impl ApplicationHandler for State {
                 if let Some(display) = &mut self.display {
                     display.resize(size.width, size.height);
                 }
+                // However it got there: the shortcut or the title bar.
+                if let Some(window) = &self.window {
+                    window.set_cursor_visible(window.fullscreen().is_none());
+                }
             }
+            WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::Focused(false) => self.focus_lost = true,
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(code) = event.physical_key {
                     if !event.repeat {
-                        self.changes
-                            .push((code, event.state == ElementState::Pressed));
+                        self.key(code, event.state == ElementState::Pressed);
                     }
                 }
             }
             _ => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_systems_shortcut_switches_fullscreen() {
+        let (control, cmd) = (ModifiersState::CONTROL, ModifiersState::SUPER);
+        let mac = cfg!(target_os = "macos");
+        assert_eq!(is_fullscreen_shortcut(KeyCode::KeyF, control | cmd), mac);
+        assert_eq!(
+            is_fullscreen_shortcut(KeyCode::F11, ModifiersState::empty()),
+            !mac
+        );
+        // F alone is the game's, and so is F with the fire button's Ctrl.
+        assert!(!is_fullscreen_shortcut(
+            KeyCode::KeyF,
+            ModifiersState::empty()
+        ));
+        assert!(!is_fullscreen_shortcut(KeyCode::KeyF, control));
     }
 }

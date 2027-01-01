@@ -45,7 +45,8 @@ message saying so, and the tests that need it are skipped.
 cargo run --release
 ```
 
-starts with the intro (fire or space skips it), then the main menu.
+starts fullscreen with the intro (fire or space skips it), then the main
+menu.
 `--mode` skips both and plays one match:
 
 ```bash
@@ -54,8 +55,8 @@ cargo run --release -- --mode two-players --team2 5
 
 Options (`--help` lists them all): `--mode knockout|two-players|practice|demo`,
 `--team1/--team2 <0-15>` (with `--mode`), `--seed <n>` (same seed, same
-matches), `--scale 1|2|4|8`, `--crt rgb|rf|off`,
-`--shader <file>`, `--data <dir>`, `--mute`.
+matches), `--window` (start in a window), `--scale 1|2|4|8` (the same, at
+that size), `--crt rgb|rf|off`, `--shader <file>`, `--data <dir>`, `--mute`.
 
 | Keys | Action |
 | --- | --- |
@@ -65,6 +66,7 @@ matches), `--scale 1|2|4|8`, `--crt rgb|rf|off`,
 | F | In a league or cup match as team manager: speed up / back to normal (the original's) |
 | 1-9 | During a goal replay: save it to that slot |
 | Esc | Leave a match or menu for the main menu; during a goal replay, end it; on the main menu, quit |
+| Ctrl+Cmd+F on a Mac, F11 elsewhere | Switch fullscreen on or off |
 
 With `--mode knockout`, both teams are computer controlled until you touch a
 team's controls.
@@ -360,7 +362,7 @@ guest.r's `crt-guest-advanced-pal` shader.
   libretro's [slang-shaders](https://github.com/libretro/slang-shaders).
 - The settings are in `shaders/tv-rf.slangp`, and the other `tv-*.slangp`
   build on it. They keep the picture about as bright as a CRT would. From
-  1600 lines of picture (the default 4x window on a Retina screen) the
+  1600 lines of picture (fullscreen on a Retina screen, or a 4x window) the
   `-4k` ones draw the mask twice the size.
 - Pixels stay square, as a PAL Amiga's nearly were: the picture keeps its
   320 by 200 shape, centred in the window with black around it.

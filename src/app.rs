@@ -350,6 +350,7 @@ impl WindowHost {
         let window = Window::open(window::Options {
             title: title.to_string(),
             scale: config.scale,
+            fullscreen: config.fullscreen,
             look: config.look.clone(),
         })?;
         Ok(Self {
