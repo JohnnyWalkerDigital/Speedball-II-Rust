@@ -5,7 +5,9 @@
 use std::sync::{Arc, Mutex};
 
 use super::crt::{Crt, Look};
+use super::oranges::soften;
 use super::plain::Plain;
+
 use crate::graphics::Canvas;
 use crate::menu::ui::{SCREEN_HEIGHT, SCREEN_WIDTH};
 
@@ -29,6 +31,8 @@ pub struct Renderer {
     gpu_error: Arc<Mutex<Option<String>>>,
     frame: wgpu::Texture,
     pixels: Vec<u32>,
+    /// How much to soften the oranges and reds under the CRT look, 0 to 1.
+    soften_oranges: f32,
     plain: Plain,
     crt: Option<Crt>,
     frame_count: usize,
@@ -41,6 +45,7 @@ impl Renderer {
         adapter: &wgpu::Adapter,
         format: wgpu::TextureFormat,
         look: Option<Look>,
+        soften_oranges: f32,
     ) -> Result<Self, String> {
         let mut limits = wgpu::Limits::default();
         limits.max_inter_stage_shader_variables = adapter.limits().max_inter_stage_shader_variables;
@@ -82,6 +87,7 @@ impl Renderer {
             gpu_error,
             frame,
             pixels: vec![0; SCREEN_WIDTH * SCREEN_HEIGHT],
+            soften_oranges,
             plain,
             crt,
             frame_count: 0,
@@ -164,6 +170,11 @@ impl Renderer {
     fn upload(&mut self, canvas: &Canvas) {
         // The canvas leaves alpha alone; the shaders should see it opaque.
         for (out, &pixel) in self.pixels.iter_mut().zip(canvas.pixels()) {
+            let pixel = if self.crt.is_some() {
+                soften(pixel, self.soften_oranges)
+            } else {
+                pixel
+            };
             *out = pixel | 0xFF00_0000;
         }
         let bytes: Vec<u8> = self.pixels.iter().flat_map(|p| p.to_le_bytes()).collect();
@@ -246,7 +257,11 @@ pub struct Display {
 }
 
 impl Display {
-    pub fn new(window: Arc<winit::window::Window>, look: Option<Look>) -> Result<Self, String> {
+    pub fn new(
+        window: Arc<winit::window::Window>,
+        look: Option<Look>,
+        soften_oranges: f32,
+    ) -> Result<Self, String> {
         let instance = wgpu::Instance::default();
         let size = window.inner_size();
         let surface = instance
@@ -277,7 +292,7 @@ impl Display {
             color_space: wgpu::SurfaceColorSpace::Auto,
             view_formats: vec![],
         };
-        let renderer = Renderer::new(&adapter, format, look)?;
+        let renderer = Renderer::new(&adapter, format, look, soften_oranges)?;
         let display = Self {
             surface,
             config,
@@ -357,7 +372,7 @@ mod tests {
         let canvas = test_card();
         for size in [(1280, 800), (2560, 1600)] {
             let [rf, rgb] = [("rf", Look::Rf), ("rgb", Look::Rgb)].map(|(name, look)| {
-                let mut renderer = Renderer::new(&adapter, format, Some(look)).unwrap();
+                let mut renderer = Renderer::new(&adapter, format, Some(look), 0.4).unwrap();
                 let target = renderer.device().create_texture(&wgpu::TextureDescriptor {
                     label: Some("target"),
                     size: wgpu::Extent3d {

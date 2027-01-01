@@ -55,8 +55,8 @@ cargo run --release -- --mode two-players --team2 5
 Options (`--help` lists them all): `--mode knockout|two-players|practice|demo`,
 `--team1/--team2 <0-15>` (with `--mode`), `--seed <n>` (same seed, same
 matches), `--window` (start in a window), `--scale 1|2|4|8` (the same, at
-that size), `--crt rgb|rf|off`, `--shader <file>`, `--data <dir>`, `--mute`,
-`--no-gamepad`.
+that size), `--crt rgb|rf|off`, `--shader <file>`,
+`--soften-oranges <0-100>`, `--data <dir>`, `--mute`, `--no-gamepad`.
 
 | Keys | Action |
 | --- | --- |
@@ -380,6 +380,10 @@ guest.r's `crt-guest-advanced-pal` shader.
   in whole multiples.
 - `--shader <file.slangp>` uses any other RetroArch preset, such as those in
   libretro's [slang-shaders](https://github.com/libretro/slang-shaders).
+- The oranges and reds are softened by 40% first (`window/oranges.rs`), as
+  a CRT look deepens colours. That was chosen to match the pictures in the
+  book *The Bitmap Brothers Universe*. `--soften-oranges <0-100>` changes
+  it; 0 leaves them alone, as `--crt off` always does.
 - The settings are in `shaders/tv-rf.slangp`, and the other `tv-*.slangp`
   build on it. They keep the picture about as bright as a CRT would. From
   1600 lines of picture (fullscreen on a Retina screen, or a 4x window) the

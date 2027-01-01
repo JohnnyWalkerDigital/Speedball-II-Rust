@@ -370,6 +370,7 @@ impl WindowHost {
             scale: config.scale,
             fullscreen: config.fullscreen,
             look: config.look.clone(),
+            soften_oranges: f32::from(config.soften_oranges) / 100.0,
         })?;
         Ok(Self {
             window,

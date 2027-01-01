@@ -8,6 +8,7 @@
 mod crt;
 mod display;
 pub mod keys;
+mod oranges;
 mod plain;
 
 use std::sync::Arc;
@@ -42,6 +43,8 @@ pub struct Options {
     pub fullscreen: bool,
     /// The CRT look; plain pixels without.
     pub look: Option<Look>,
+    /// How much to soften the oranges and reds under it, 0 to 1.
+    pub soften_oranges: f32,
 }
 
 pub struct Window {
@@ -193,7 +196,11 @@ impl ApplicationHandler for State {
                 return;
             }
         };
-        match Display::new(Arc::clone(&window), self.options.look.clone()) {
+        match Display::new(
+            Arc::clone(&window),
+            self.options.look.clone(),
+            self.options.soften_oranges,
+        ) {
             Ok(display) => self.display = Some(display),
             Err(error) => self.error = Some(error),
         }

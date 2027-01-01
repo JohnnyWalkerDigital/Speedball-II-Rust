@@ -55,6 +55,8 @@ pub struct Config {
     pub cheat: bool,
     /// The CRT look; plain pixels without.
     pub look: Option<Look>,
+    /// How much to soften the oranges and reds under it, in percent.
+    pub soften_oranges: u8,
 }
 
 pub const TEAM_COUNT: usize = 16;
@@ -76,6 +78,9 @@ OPTIONS:
     --crt <rgb|rf|off>     Look like a PAL television connected by RGB or by
                            RF, or show plain pixels (default: rgb)
     --shader <FILE>        Look like another RetroArch preset (.slangp)
+    --soften-oranges <0-100>
+                           Soften the oranges and reds under the CRT look by
+                           this much (default: 40)
     --data <DIR>           Folder with the disk images (default: originals)
     --disk <FILE>          Amiga disk image to use (default: the first in the
                            folder, a European one if there is one)
@@ -138,6 +143,9 @@ impl Config {
                 "--assets" => config.assets = Some(PathBuf::from(value("--assets")?)),
                 "--cheat" => config.cheat = true,
                 "--crt" => config.look = parse_look(&value("--crt")?)?,
+                "--soften-oranges" => {
+                    config.soften_oranges = parse_percent(&value("--soften-oranges")?)?;
+                }
                 "--shader" => config.look = Some(parse_shader(&value("--shader")?)?),
                 other => return Err(format!("unknown argument `{other}`")),
             }
@@ -169,6 +177,7 @@ impl Default for Config {
             assets: None,
             cheat: false,
             look: Some(Look::Rgb),
+            soften_oranges: 40,
         }
     }
 }
@@ -197,6 +206,13 @@ fn parse_look(s: &str) -> Result<Option<Look>, String> {
         "off" => Ok(None),
         _ => Err("--crt must be rgb, rf or off".to_string()),
     }
+}
+
+fn parse_percent(s: &str) -> Result<u8, String> {
+    s.parse()
+        .ok()
+        .filter(|percent| *percent <= 100)
+        .ok_or_else(|| format!("--soften-oranges must be 0 to 100, got `{s}`"))
 }
 
 fn parse_shader(s: &str) -> Result<Look, String> {
@@ -242,6 +258,9 @@ mod tests {
         assert_eq!(config.seed, 7);
         assert_eq!(config.team1, Some(3));
         assert_eq!(config.look, Some(Look::Rgb));
+        assert_eq!(config.soften_oranges, 40);
+        let strong = parse(&["--soften-oranges", "0"]).unwrap().unwrap();
+        assert_eq!(strong.soften_oranges, 0);
         assert!(config.fullscreen);
         for windowed in [&["--window"][..], &["--scale", "2"]] {
             assert!(!parse(windowed).unwrap().unwrap().fullscreen);
@@ -256,6 +275,7 @@ mod tests {
         assert!(parse(&["--team1", "2", "--team2", "2"]).is_err());
         assert!(parse(&["--bogus"]).is_err());
         assert!(parse(&["--crt", "on"]).is_err());
+        assert!(parse(&["--soften-oranges", "101"]).is_err());
         assert!(parse(&["--shader", "missing.slangp"]).is_err());
         assert!(parse(&["--help"]).unwrap().is_none());
     }
