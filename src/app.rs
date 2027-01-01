@@ -6,10 +6,12 @@ use std::path::Path;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
-use crate::config::Config;
+use crate::config::{Config, Platform};
 use crate::content::{self, ContentSource, OriginalFiles, Originals, Pack};
 use crate::data::animations::Animations;
-use crate::data::files::{read_amiga_files, read_atari_disk};
+use crate::data::files::{
+    read_amiga_disk, read_amiga_files, read_atari_disk, AmigaFiles, LoadError,
+};
 use crate::data::lookups::Lookups;
 use crate::data::save_disk::SaveDisk;
 use crate::data::{GameFiles, Rom};
@@ -73,7 +75,7 @@ const BINDINGS: &[(Key, Button)] = &[
 
 /// Saves the Amiga sound samples as WAV files.
 pub fn export_sounds(config: &Config, dir: &Path) -> Result<(), Box<dyn Error>> {
-    let amiga = read_amiga_files(&config.data_dir)?;
+    let amiga = amiga_files(config)?;
     let samples = crate::sound::export_samples(&amiga.match_memory, dir)?;
     println!(
         "Wrote {samples} raw instrument samples to {} (at {} Hz, which may not be their real pitch)",
@@ -89,10 +91,24 @@ pub fn export_sounds(config: &Config, dir: &Path) -> Result<(), Box<dyn Error>> 
     Ok(())
 }
 
+/// `--disk`, or whichever the data folder has.
+fn amiga_files(config: &Config) -> Result<AmigaFiles, LoadError> {
+    match &config.disk {
+        Some(path) => read_amiga_disk(path),
+        None => read_amiga_files(&config.data_dir),
+    }
+}
+
 /// The originals the game needs: the Amiga disk always, and the ST's for
 /// its graphics.
 fn load_originals(config: &Config) -> Result<OriginalFiles, Box<dyn Error>> {
-    let files = GameFiles::load(&config.data_dir, config.platform)?;
+    let files = GameFiles {
+        amiga: amiga_files(config)?,
+        atari_disk: match config.platform {
+            Platform::Atari => Some(read_atari_disk(&config.data_dir)?),
+            Platform::Amiga => None,
+        },
+    };
     Ok(OriginalFiles::new(files, config.mode.is_none()))
 }
 
@@ -190,7 +206,7 @@ pub fn run(config: Config) -> Result<(), Box<dyn Error>> {
 pub fn extract(config: &Config, dir: &Path) -> Result<(), Box<dyn Error>> {
     // The Amiga disk, and the ST's graphics if there are any.
     let files = GameFiles {
-        amiga: read_amiga_files(&config.data_dir)?,
+        amiga: amiga_files(config)?,
         atari_disk: read_atari_disk(&config.data_dir)
             .map_err(|error| eprintln!("no ST graphics: {error}"))
             .ok(),

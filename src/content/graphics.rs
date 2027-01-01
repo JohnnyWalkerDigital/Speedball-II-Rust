@@ -164,6 +164,9 @@ pub fn read_menus(pack: &Pack) -> Result<MenuAssets, ContentError> {
 }
 
 pub fn write_intro(w: &mut PackWriter, intro: &IntroGraphics) -> Result<(), ContentError> {
+    if let Some(logos) = &intro.logos {
+        w.picture("intro/logos", logos)?;
+    }
     w.picture("intro/title", &intro.title)?;
     w.picture("intro/backdrop", &intro.backdrop)?;
     // The text is typed on the arena backdrop.
@@ -172,6 +175,10 @@ pub fn write_intro(w: &mut PackWriter, intro: &IntroGraphics) -> Result<(), Cont
 
 pub fn read_intro(pack: &Pack) -> Result<IntroGraphics, ContentError> {
     Ok(IntroGraphics {
+        logos: pack
+            .has("intro/logos")
+            .then(|| pack.picture("intro/logos"))
+            .transpose()?,
         title: pack.picture("intro/title")?,
         backdrop: pack.picture("intro/backdrop")?,
         font: pack.indexed_sheet("intro/font")?,

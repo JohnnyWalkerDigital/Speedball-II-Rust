@@ -29,6 +29,8 @@ pub enum GameMode {
 #[derive(Clone, Debug)]
 pub struct Config {
     pub data_dir: PathBuf,
+    /// The Amiga disk image, rather than the data folder's.
+    pub disk: Option<PathBuf>,
     pub platform: Platform,
     /// Skip the menus and play one match of this kind.
     pub mode: Option<GameMode>,
@@ -75,6 +77,8 @@ OPTIONS:
                            RF, or show plain pixels (default: rgb)
     --shader <FILE>        Look like another RetroArch preset (.slangp)
     --data <DIR>           Folder with the disk images (default: originals)
+    --disk <FILE>          Amiga disk image to use (default: the first in the
+                           folder, a European one if there is one)
     --export-sounds <DIR>  Save the raw instrument samples, and every game sound
                            rendered through the driver, as WAV files and exit
     --mute                 No sound
@@ -123,6 +127,7 @@ impl Config {
                     config.scale = parse_scale(&value("--scale")?)?;
                     config.fullscreen = false;
                 }
+                "--disk" => config.disk = Some(PathBuf::from(value("--disk")?)),
                 "--data" => config.data_dir = PathBuf::from(value("--data")?),
                 "--export-sounds" => {
                     config.export_sounds = Some(PathBuf::from(value("--export-sounds")?));
@@ -148,6 +153,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             data_dir: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("originals"),
+            disk: None,
             platform: Platform::Amiga,
             mode: None,
             seed: time_seed(),

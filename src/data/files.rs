@@ -5,8 +5,9 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use super::amiga::{intro_memory, match_memory, Overlays};
+use super::amiga::{intro_memory, match_memory, Edition, Overlays};
 use super::ipf;
+#[cfg(test)]
 use crate::config::Platform;
 
 /// The disk images are found by extension (and the ST's by size),
@@ -27,6 +28,7 @@ pub struct GameFiles {
 
 /// The Amiga disk, and the Amiga's memory loaded from it.
 pub struct AmigaFiles {
+    pub edition: Edition,
     /// The disk's sectors, in order.
     pub disk: Vec<u8>,
     /// Memory as the intro starts: the match's data, and the intro's
@@ -52,6 +54,11 @@ pub enum LoadError {
         dir: PathBuf,
         image: DiskImage,
         candidates: Vec<PathBuf>,
+    },
+    /// The disk image asked for is no use, for this reason.
+    Unusable {
+        path: PathBuf,
+        reason: String,
     },
     /// No IPF in the folder is a release of the game the port reads, for
     /// these reasons.
@@ -97,6 +104,7 @@ impl fmt::Display for LoadError {
                     )
                 }
             }
+            LoadError::Unusable { path, reason } => write!(f, "{}: {reason}", path.display()),
             LoadError::NoAmigaDisk { dir, rejected } => {
                 if rejected.is_empty() {
                     return write!(
@@ -117,8 +125,9 @@ impl fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
+#[cfg(test)]
 impl GameFiles {
-    /// The Amiga disk, and the ST's for its graphics.
+    /// The data folder's Amiga disk, and the ST's for its graphics.
     pub fn load(data_dir: &Path, platform: Platform) -> Result<Self, LoadError> {
         Ok(Self {
             amiga: read_amiga_files(data_dir)?,
@@ -135,23 +144,46 @@ pub fn read_atari_disk(data_dir: &Path) -> Result<Vec<u8>, LoadError> {
     read_disk_image(data_dir, ATARI_DISK)
 }
 
-/// The first IPF in `data_dir` that is a release the port reads, with the
-/// Amiga's memory loaded from it.
+/// The IPF in `data_dir` to play from, with the Amiga's memory loaded from
+/// it: the first European one, or failing that the first American.
 pub fn read_amiga_files(data_dir: &Path) -> Result<AmigaFiles, LoadError> {
     let mut rejected = Vec::new();
+    let mut american = None;
     for path in files_with_extension(data_dir, AMIGA_DISK_EXTENSION)? {
-        let ipf = fs::read(&path).map_err(|source| LoadError::Io {
-            path: path.clone(),
-            source,
-        })?;
-        match amiga_files(&ipf) {
-            Ok(files) => return Ok(files),
+        match amiga_files(&read(&path)?) {
+            Ok(files) if files.edition == Edition::European => return Ok(files),
+            Ok(files) => american = american.or(Some(files)),
             Err(reason) => rejected.push((path, reason)),
         }
     }
-    Err(LoadError::NoAmigaDisk {
+    american.ok_or(LoadError::NoAmigaDisk {
         dir: data_dir.to_owned(),
         rejected,
+    })
+}
+
+/// The IPF at `path`, whichever edition it is.
+pub fn read_amiga_disk(path: &Path) -> Result<AmigaFiles, LoadError> {
+    amiga_files(&read(path)?).map_err(|reason| LoadError::Unusable {
+        path: path.to_owned(),
+        reason,
+    })
+}
+
+/// The first IPF of `edition` in `data_dir`, if there is one.
+#[cfg(test)]
+pub fn read_amiga_edition(data_dir: &Path, edition: Edition) -> Option<AmigaFiles> {
+    files_with_extension(data_dir, AMIGA_DISK_EXTENSION)
+        .ok()?
+        .iter()
+        .filter_map(|path| amiga_files(&read(path).ok()?).ok())
+        .find(|files| files.edition == edition)
+}
+
+fn read(path: &Path) -> Result<Vec<u8>, LoadError> {
+    fs::read(path).map_err(|source| LoadError::Io {
+        path: path.to_owned(),
+        source,
     })
 }
 
@@ -159,14 +191,15 @@ fn amiga_files(ipf: &[u8]) -> Result<AmigaFiles, String> {
     let disk = ipf::decode(ipf).map_err(|e| e.to_string())?;
     let other_build = || {
         format!(
-            "SPS release {} is a build of the game this port does not support yet",
+            "SPS release {} is a build of the game this port does not know",
             disk.release
         )
     };
     let overlays = Overlays::new(&disk.sectors).ok_or_else(other_build)?;
-    let intro_memory = intro_memory(&disk.sectors).map_err(|_| other_build())?;
+    let (intro_memory, edition) = intro_memory(&disk.sectors).map_err(|_| other_build())?;
     let match_memory = match_memory(&intro_memory, &overlays);
     Ok(AmigaFiles {
+        edition,
         disk: disk.sectors,
         intro_memory,
         match_memory,
@@ -217,10 +250,7 @@ fn files_with_extension(dir: &Path, extension: &str) -> Result<Vec<PathBuf>, Loa
 }
 
 fn read_exact_size(path: &Path, expected: usize) -> Result<Vec<u8>, LoadError> {
-    let bytes = fs::read(path).map_err(|source| LoadError::Io {
-        path: path.to_owned(),
-        source,
-    })?;
+    let bytes = read(path)?;
     if bytes.len() != expected {
         return Err(LoadError::WrongSize {
             path: path.to_owned(),

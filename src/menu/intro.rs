@@ -3,12 +3,14 @@
 //! space) is pressed.
 //!
 //! Its pictures, font, text and music come from the Amiga's memory as the
-//! intro starts, where they sit after the game's code.
+//! intro starts, where they sit after the game's code. The American
+//! edition starts with a screen of logos.
 
 use serde::{Deserialize, Serialize};
 
 use super::host::{Button, Control, SoundBank};
 use super::ui::{Flow, Page, Ui};
+use crate::data::amiga::Edition;
 use crate::data::readable;
 use crate::game::events::Sound;
 use crate::game::geometry::Side;
@@ -17,9 +19,31 @@ use crate::graphics::indexed::IndexedImage;
 use crate::graphics::planar::{decode_indexed_sprites, Layout, SpriteFormat};
 
 mod addr {
-    pub const SPLASH_TITLE_SCREEN: usize = 0x49E5E;
-    pub const SPLASH_ARENA_BACKDROP: usize = 0x52D0E;
-    pub const SPRITES_TITLE_FONT: usize = 0x5AE00;
+    /// Where an edition has the intro's pictures and font, and how much
+    /// further on its text is than the addresses below.
+    pub struct Layout {
+        pub logos: Option<usize>,
+        pub title_screen: usize,
+        pub arena_backdrop: usize,
+        pub title_font: usize,
+        pub text: usize,
+    }
+
+    pub const EUROPEAN: Layout = Layout {
+        logos: None,
+        title_screen: 0x49E5E,
+        arena_backdrop: 0x52D0E,
+        title_font: 0x5AE00,
+        text: 0,
+    };
+    pub const AMERICAN: Layout = Layout {
+        logos: Some(0x53246),
+        title_screen: 0x4A0FC,
+        arena_backdrop: 0x55E92,
+        title_font: 0x5D510,
+        text: 670,
+    };
+
     pub const PRESENTS: [usize; 2] = [0x49BCE, 0x49BE5];
     pub const STORY: [usize; 9] = [
         0x49BFF, 0x49C1D, 0x49C54, 0x49C98, 0x49CB8, 0x49CFB, 0x49D11, 0x49D24, 0x49D39,
@@ -30,7 +54,7 @@ mod addr {
     pub const LOADING_GAME: usize = 0x49E4E;
 }
 
-/// The intro's first screen, shown whatever the memory holds there.
+/// The intro's first screen of text, shown whatever the memory holds there.
 const ORIGINAL_PRESENTS: &[u8] = b"\x0a\x14IMAGEWORKS\x0c\x19PRESENTS";
 
 /// The title font's letters; then the cursor and a blank.
@@ -64,10 +88,22 @@ const BLINK: Sound = Sound {
 const STEP_VBLANKS: u32 = 5;
 /// The title stays up until the 8-bit frame timer wraps from 1.
 const TITLE_VBLANKS: u32 = 255;
+/// How long the logos stay up, and the pause once they have gone.
+const LOGOS_VBLANKS: u32 = 142;
+const AFTER_LOGOS_VBLANKS: u32 = 56;
+
+fn layout(edition: Edition) -> &'static addr::Layout {
+    match edition {
+        Edition::European => &addr::EUROPEAN,
+        Edition::American => &addr::AMERICAN,
+    }
+}
 
 /// The intro's pictures and font.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IntroGraphics {
+    /// The American edition's publishers, shown first.
+    pub logos: Option<Picture>,
     pub title: Picture,
     pub backdrop: Picture,
     pub font: Vec<IndexedImage>,
@@ -75,7 +111,8 @@ pub struct IntroGraphics {
 
 impl IntroGraphics {
     /// Decodes them from the intro's memory.
-    pub fn load(memory: &[u8]) -> Result<Self, IlbmError> {
+    pub fn load(memory: &[u8], edition: Edition) -> Result<Self, IlbmError> {
+        let layout = layout(edition);
         let format = SpriteFormat {
             width: GLYPH_SIZE,
             height: GLYPH_SIZE,
@@ -84,10 +121,14 @@ impl IntroGraphics {
         };
         let font_bytes = FONT_GLYPHS * format.bytes_per_sprite();
         Ok(Self {
-            title: ilbm::decode(&memory[addr::SPLASH_TITLE_SCREEN..])?,
-            backdrop: ilbm::decode(&memory[addr::SPLASH_ARENA_BACKDROP..])?,
+            logos: layout
+                .logos
+                .map(|at| ilbm::decode(&memory[at..]))
+                .transpose()?,
+            title: ilbm::decode(&memory[layout.title_screen..])?,
+            backdrop: ilbm::decode(&memory[layout.arena_backdrop..])?,
             font: decode_indexed_sprites(
-                &memory[addr::SPRITES_TITLE_FONT..addr::SPRITES_TITLE_FONT + font_bytes],
+                &memory[layout.title_font..layout.title_font + font_bytes],
                 format,
             ),
         })
@@ -110,8 +151,10 @@ pub struct IntroText {
 
 impl IntroText {
     /// Reads it from the intro's memory.
-    pub fn read(memory: &[u8]) -> Self {
+    pub fn read(memory: &[u8], edition: Edition) -> Self {
+        let shift = layout(edition).text;
         let string = |at: usize| -> Vec<u8> {
+            let at = at + shift;
             let end = memory[at..]
                 .iter()
                 .position(|&b| b == 0)
@@ -147,6 +190,7 @@ pub fn run(ui: &mut Ui, assets: &IntroAssets) -> Flow {
         skippable: true,
         fire_held: false,
     };
+    intro.logos()?;
     intro.presents()?;
     intro.presenting = false;
     while !intro.intro()? {
@@ -172,6 +216,17 @@ struct Intro<'u, 'h, 'a> {
 }
 
 impl Intro<'_, '_, '_> {
+    /// The American edition's screen of logos.
+    fn logos(&mut self) -> Flow {
+        if let Some(logos) = &self.assets.graphics.logos {
+            self.ui.transition(&Page::picture(logos))?;
+            self.wait(LOGOS_VBLANKS)?;
+            self.ui.fade_out()?;
+            self.wait(AFTER_LOGOS_VBLANKS)?;
+        }
+        Ok(())
+    }
+
     /// Two screens of text on black.
     fn presents(&mut self) -> Flow {
         let assets = self.assets;

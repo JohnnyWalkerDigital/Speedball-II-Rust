@@ -43,8 +43,9 @@ Rules:
 - menus/ and intro/: indexed-colour images, whose pixels are colour numbers,
   because the menus fade by changing their palette. Keep them indexed when
   you save them.
-  - pictures/, intro/title.png, intro/backdrop.png: the palette in the file
-    is the picture's own. The Amiga has 4 bits a channel, so only the top
+  - pictures/, intro/title.png, intro/backdrop.png and, from an American
+    disk, intro/logos.png (shown first): the palette in the file is the
+    picture's own. The Amiga has 4 bits a channel, so only the top
     four bits of each count: use 00, 11, 22 ... EE, FF.
   - Fonts and other sprite sheets: the colours in the file only preview
     the sheet; it is drawn in the palette of the screen it appears on.
@@ -373,6 +374,11 @@ impl Pack {
 
     fn path(&self, name: &str) -> PathBuf {
         self.dir.join(format!("{name}.png"))
+    }
+
+    /// Whether the pack has the image `name`.
+    pub fn has(&self, name: &str) -> bool {
+        self.path(name).is_file()
     }
 
     fn bands(&self, name: &str) -> Result<&[Band], ContentError> {

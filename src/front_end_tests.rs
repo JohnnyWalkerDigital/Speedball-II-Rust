@@ -965,23 +965,35 @@ fn f_speeds_up_a_team_managers_league_match() {
 
 #[test]
 fn the_intro_runs_until_fire_then_loads_the_game() {
-    use crate::data::files::read_amiga_files;
+    use crate::data::amiga::Edition;
+    let first_letter = [Edition::European, Edition::American].map(run_intro);
+    if let [Some(european), Some(american)] = first_letter {
+        // The logos: 142 vertical blanks, 56 more, and the fades.
+        let logos = (american - european).as_millis() / 20;
+        assert!((198..270).contains(&logos), "{logos} vertical blanks");
+    }
+}
+
+/// Runs an edition's intro, if its disk is there. Returns when the first
+/// letter was typed.
+fn run_intro(edition: crate::data::amiga::Edition) -> Option<Duration> {
+    use crate::data::files::read_amiga_edition;
     use crate::menu::intro::{self, IntroAssets, IntroGraphics, IntroText};
-    let Ok(amiga) = read_amiga_files(&Config::default().data_dir) else {
-        eprintln!("skipping: no Amiga disk");
-        return;
+    let Some(amiga) = read_amiga_edition(&Config::default().data_dir, edition) else {
+        eprintln!("skipping: no {edition:?} disk");
+        return None;
     };
     let memory = &amiga.intro_memory;
-    let graphics = IntroGraphics::load(memory).expect("the intro pictures decode");
+    let graphics = IntroGraphics::load(memory, amiga.edition).expect("the intro pictures decode");
     let assets = IntroAssets {
         graphics,
-        text: IntroText::read(memory),
+        text: IntroText::read(memory, amiga.edition),
     };
     let mut shot = 0;
     let mut host = ScriptedHost::new(300, |m| {
         let t = m.time.as_millis();
         if t % 2000 < 20 {
-            dump_frame(m, &format!("intro_{shot:03}"));
+            dump_frame(m, &format!("intro_{edition:?}_{shot:03}"));
             shot += 1;
         }
         // Fire is held from 60 seconds in until 63 (the intro checks it
@@ -1015,4 +1027,6 @@ fn the_intro_runs_until_fire_then_loads_the_game() {
     // vertical blanks a letter.
     assert!(host.time > Duration::from_secs(63) + Duration::from_millis(12 * 200));
     assert!(host.time < Duration::from_secs(70));
+    let typed = host.sounds.iter().find(|(_, s)| s.id == 0x36);
+    typed.map(|(time, _)| *time)
 }

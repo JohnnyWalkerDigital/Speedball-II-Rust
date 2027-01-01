@@ -10,6 +10,7 @@
 
 use std::ops::Range;
 
+use super::american;
 use super::ipf::SECTOR_SIZE;
 
 /// Where each overlay the match and the menus need is loaded.
@@ -86,33 +87,48 @@ const LOAD_ADDRESS: usize = 0x32000;
 /// The packed program, and where it unpacks to.
 const PACKED_PROGRAM: usize = 0x3200A;
 const PROGRAM: usize = 0x84;
-/// Where the program the port reads ends, once unpacked. Other builds of
-/// the game end elsewhere, and their data is laid out differently.
-const PROGRAM_END: usize = 0x5CA22;
+/// Where each edition's program ends, once unpacked.
+const EUROPEAN_END: usize = 0x5CA22;
+const AMERICAN_END: usize = 0x5F132;
 
-/// The copy protection, once satisfied, adds its key to these longs: a
-/// panel message and two pieces of code.
+/// The European editions' copy protection, once satisfied, adds its key to
+/// these longs: a panel message and two pieces of code.
 const PROTECTED_LONGS: [usize; 3] = [0x25D6, 0xDCC8, 0x11006];
 const PROTECTION_KEY: u32 = 0x78D4_C924;
 
-/// The disk holds a build of the game other than the one the port reads.
+/// The builds of the game the port reads.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Edition {
+    /// The PAL releases: the same but for a publisher's name.
+    European,
+    /// Konami's NTSC release.
+    American,
+}
+
+/// The disk holds a build of the game the port does not know.
 #[derive(Debug, PartialEq, Eq)]
 pub struct OtherBuild;
 
 /// Memory as the intro starts: the loaded sectors, with the program
-/// unpacked and unprotected.
-pub fn intro_memory(disk: &[u8]) -> Result<Vec<u8>, OtherBuild> {
+/// unpacked and unprotected, and its data where the European edition has
+/// it. Each edition's intro stays where it was.
+pub fn intro_memory(disk: &[u8]) -> Result<(Vec<u8>, Edition), OtherBuild> {
     let mut ram = vec![0; MEMORY_SIZE];
     let sectors = LOADED_SECTORS.start * SECTOR_SIZE..LOADED_SECTORS.end * SECTOR_SIZE;
     load(&mut ram, LOAD_ADDRESS, disk.get(sectors).ok_or(OtherBuild)?);
-    if unpack(&mut ram, PACKED_PROGRAM, PROGRAM) != Some(PROGRAM_END) {
-        return Err(OtherBuild);
+    match unpack(&mut ram, PACKED_PROGRAM, PROGRAM) {
+        Some(EUROPEAN_END) => {}
+        Some(AMERICAN_END) => {
+            american::to_european(&mut ram);
+            return Ok((ram, Edition::American));
+        }
+        _ => return Err(OtherBuild),
     }
     for at in PROTECTED_LONGS {
         let long = u32::from_be_bytes([ram[at], ram[at + 1], ram[at + 2], ram[at + 3]]);
         ram[at..at + 4].copy_from_slice(&long.wrapping_add(PROTECTION_KEY).to_be_bytes());
     }
-    Ok(ram)
+    Ok((ram, Edition::European))
 }
 
 /// The loader's unpacker, in place: blocks, each a little-endian length

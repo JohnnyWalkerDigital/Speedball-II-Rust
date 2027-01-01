@@ -95,7 +95,10 @@ impl ContentSource for Originals<'_> {
     }
 
     fn intro_graphics(&self) -> Result<Option<IntroGraphics>, ContentError> {
-        Ok(Some(IntroGraphics::load(&self.amiga.intro_memory)?))
+        Ok(Some(IntroGraphics::load(
+            &self.amiga.intro_memory,
+            self.amiga.edition,
+        )?))
     }
 
     fn menu_text(&self) -> Result<MenuText, ContentError> {
@@ -103,7 +106,10 @@ impl ContentSource for Originals<'_> {
     }
 
     fn intro_text(&self) -> Result<Option<IntroText>, ContentError> {
-        Ok(Some(IntroText::read(&self.amiga.intro_memory)))
+        Ok(Some(IntroText::read(
+            &self.amiga.intro_memory,
+            self.amiga.edition,
+        )))
     }
 
     fn lookups(&self) -> Result<Lookups, ContentError> {

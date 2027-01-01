@@ -2,6 +2,7 @@
 //! them and the lookup tables the game relies on.
 
 pub mod addr;
+mod american;
 pub mod amiga;
 mod amiga_memory;
 pub mod animations;

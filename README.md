@@ -19,11 +19,10 @@ You need [Rust](https://www.rust-lang.org/tools/install) 1.90 or later, and
 an image of your own copy of the original Amiga disk as a `.ipf` file, as
 imaged by the Software Preservation Society (SPS).
 
-The port reads SPS releases 180, 1876 and 2897 of the Amiga disk. Release
-2006 is a different build of the game, laid out differently, and is not
-supported yet. The file can have any name: the game finds it by its
-extension. If there are several `.ipf` files, it uses the first it can
-read.
+The port reads SPS releases 180, 1876 and 2897 of the Amiga disk, which are
+European, and 2006, which is American. The file can have any name: the
+game finds it by its extension. If there are several `.ipf` files, it uses
+the first European one, or the one `--disk <file>` names.
 
 Put it in the `originals` folder of this project (git ignores it there):
 
@@ -200,6 +199,14 @@ The port reads the original's data where the Amiga has it in memory, so
   tiles over that, as numbered overlays listed on the disk; the menus load
   theirs over the match's.
 
+The American release (SPS 2006, Konami's) is a later build for NTSC
+machines. Its program is laid out differently but has the same data, so
+`data/american.rs` moves that to where the European releases have it. Tests
+check that it is the same, byte for byte. Only its intro differs: it starts
+with a screen of logos, the title has a trademark sign, and the sport is
+"REORGANIZED". (Six bytes of one sound sample differ on its disk too.) It
+plays at the PAL speed, like the rest.
+
 What the game then builds as it runs (the squads' names, the market's
 timers, the numbers in the menus' strings) the port builds the same way.
 
@@ -329,7 +336,7 @@ team 1 reaches its cap (in two-player games, once both teams have).
   drawn over it) while the status bar keeps up, and skips the goal
   replays. F again (or F during a replay) toggles it; it lasts for the rest
   of the game, until the main menu.
-- The intro (`menu/intro.rs`): "IMAGEWORKS PRESENTS", "A BITMAP BROTHERS
+- The intro (`menu/intro.rs`): on the American release, its logos; "IMAGEWORKS PRESENTS", "A BITMAP BROTHERS
   GAME", then the title with its music, the story and the credits typed out
   letter by letter over the arena, round and round until fire or space is
   held, and "LOADING GAME". It comes from the intro's memory.
