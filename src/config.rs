@@ -3,6 +3,8 @@
 use std::path::PathBuf;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use crate::window::Look;
+
 /// Which original release the graphics come from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Platform {
@@ -45,6 +47,8 @@ pub struct Config {
     pub assets: Option<PathBuf>,
     /// The teams people play have every skill at its maximum.
     pub cheat: bool,
+    /// The CRT look; plain pixels without.
+    pub look: Option<Look>,
 }
 
 pub const TEAM_COUNT: usize = 16;
@@ -62,6 +66,9 @@ OPTIONS:
     --team2 <0-15>         With --mode: team for player 2 (default: random)
     --seed <N>             Random seed, for reproducible matches
     --scale <1|2|4|8>      Window scale (default: 4)
+    --crt <rgb|rf|off>     Look like a PAL television connected by RGB or by
+                           RF, or show plain pixels (default: rgb)
+    --shader <FILE>        Look like another RetroArch preset (.slangp)
     --data <DIR>           Folder with the disk images (default: originals)
     --export-sounds <DIR>  Save the raw instrument samples, and every game sound
                            rendered through the driver, as WAV files and exit
@@ -110,6 +117,8 @@ impl Config {
                 "--extract" => config.extract = Some(PathBuf::from(value("--extract")?)),
                 "--assets" => config.assets = Some(PathBuf::from(value("--assets")?)),
                 "--cheat" => config.cheat = true,
+                "--crt" => config.look = parse_look(&value("--crt")?)?,
+                "--shader" => config.look = Some(parse_shader(&value("--shader")?)?),
                 other => return Err(format!("unknown argument `{other}`")),
             }
         }
@@ -136,6 +145,7 @@ impl Default for Config {
             extract: None,
             assets: None,
             cheat: false,
+            look: Some(Look::Rgb),
         }
     }
 }
@@ -155,6 +165,26 @@ fn parse_team(s: &str) -> Result<usize, String> {
         Ok(team) if team < TEAM_COUNT => Ok(team),
         _ => Err(format!("team must be 0-{}, got `{s}`", TEAM_COUNT - 1)),
     }
+}
+
+fn parse_look(s: &str) -> Result<Option<Look>, String> {
+    match s {
+        "rf" => Ok(Some(Look::Rf)),
+        "rgb" => Ok(Some(Look::Rgb)),
+        "off" => Ok(None),
+        _ => Err("--crt must be rgb, rf or off".to_string()),
+    }
+}
+
+fn parse_shader(s: &str) -> Result<Look, String> {
+    let path = PathBuf::from(s);
+    if !path.extension().is_some_and(|e| e == "slangp") {
+        return Err(format!("--shader needs a .slangp preset, not {s}"));
+    }
+    if !path.is_file() {
+        return Err(format!("--shader: there is no file {s}"));
+    }
+    Ok(Look::Preset(path))
 }
 
 fn parse_scale(s: &str) -> Result<u8, String> {
@@ -188,6 +218,9 @@ mod tests {
         assert_eq!(config.mode, Some(GameMode::Demo));
         assert_eq!(config.seed, 7);
         assert_eq!(config.team1, Some(3));
+        assert_eq!(config.look, Some(Look::Rgb));
+        let plain = parse(&["--crt", "off"]).unwrap().unwrap();
+        assert_eq!(plain.look, None);
     }
 
     #[test]
@@ -195,6 +228,8 @@ mod tests {
         assert!(parse(&["--team1", "16"]).is_err());
         assert!(parse(&["--team1", "2", "--team2", "2"]).is_err());
         assert!(parse(&["--bogus"]).is_err());
+        assert!(parse(&["--crt", "on"]).is_err());
+        assert!(parse(&["--shader", "missing.slangp"]).is_err());
         assert!(parse(&["--help"]).unwrap().is_none());
     }
 }

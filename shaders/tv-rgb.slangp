@@ -1,0 +1,3 @@
+# The same television, connected by SCART.
+#reference "tv-rf.slangp"
+PAL_FILT = "4.0"

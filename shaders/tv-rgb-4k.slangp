@@ -1,0 +1,3 @@
+# For tall pictures: the mask twice the size, so it stays visible.
+#reference "tv-rgb.slangp"
+masksize = "2.0"

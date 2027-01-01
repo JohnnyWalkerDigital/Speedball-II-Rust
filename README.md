@@ -54,7 +54,8 @@ cargo run --release -- --mode two-players --team2 5
 
 Options (`--help` lists them all): `--mode knockout|two-players|practice|demo`,
 `--team1/--team2 <0-15>` (with `--mode`), `--seed <n>` (same seed, same
-matches), `--scale 1|2|4|8`, `--data <dir>`, `--mute`.
+matches), `--scale 1|2|4|8`, `--crt rgb|rf|off`,
+`--shader <file>`, `--data <dir>`, `--mute`.
 
 | Keys | Action |
 | --- | --- |
@@ -344,6 +345,34 @@ does not have.
 `--export-sounds <DIR>` writes the raw instrument samples and, in
 `<DIR>/rendered`, every one of the 56 game sounds played through the driver.
 
+## The CRT look
+
+The game is shown as on a PAL television, with scanlines and a slot mask.
+`window/` draws on the GPU (`winit` and `wgpu`), and
+[librashader](https://github.com/SnowflakePowered/librashader) runs
+guest.r's `crt-guest-advanced-pal` shader.
+
+- `--crt rgb`, the default, is a television fed by SCART, with a clean
+  picture. `--crt rf` is the same one fed through its aerial socket: soft,
+  with colours bleeding a little. `--crt off` shows plain pixels, sharp and
+  in whole multiples.
+- `--shader <file.slangp>` uses any other RetroArch preset, such as those in
+  libretro's [slang-shaders](https://github.com/libretro/slang-shaders).
+- The settings are in `shaders/tv-rf.slangp`, and the other `tv-*.slangp`
+  build on it. They keep the picture about as bright as a CRT would. From
+  1600 lines of picture (the default 4x window on a Retina screen) the
+  `-4k` ones draw the mask twice the size.
+- Pixels stay square, as a PAL Amiga's nearly were: the picture keeps its
+  320 by 200 shape, centred in the window with black around it.
+- If a shader can't be loaded or the GPU rejects it, the game says so and
+  falls back to plain pixels.
+- The keyboard repeats held keys itself (half a second, then every 33 ms),
+  so the menus feel the same on every system.
+
+The rest of `shaders/` is unchanged from slang-shaders (commit `a02157c`),
+by guest.r and, for some passes, Dr. Venom. It is licensed under the GNU
+GPL, version 2 or later; see `shaders/COPYING`.
+
 ## Goal replay
 
 As in the original, every goal is followed by an action replay
@@ -382,7 +411,9 @@ two-player legs, the league, cup and manager screens, saving and loading,
 a goal replay saved in a match and watched from the menu, a sped-up match
 and the intro. These are skipped when the images are missing.
 `cargo test dump_ -- --ignored` with `SPEEDBALL_FRAMES_DIR` set writes sample
-match, menu and result frames as BMPs.
+match, menu and result frames as BMPs. `cargo test the_crt_look -- --ignored`
+renders a test card through both CRT looks on the GPU (saved as BMPs with
+`SPEEDBALL_FRAMES_DIR`; `SPEEDBALL_FRAME` renders a saved frame instead).
 
 ## Layout
 
@@ -406,7 +437,8 @@ match, menu and result frames as BMPs.
 | `menu/` | Intro, main menu, game modes, result screens, replay viewer |
 | `menu/manager/` | Manager screens: a session's view and drawing, the keypad and its keys, the squad table, transfers and the gym |
 | `sound/` | The Amiga sound driver and sound chip, and the sound data in packs |
-| `app.rs` | Window, keyboard, timing, loading and the command-line modes |
+| `window/` | The window on the GPU, the CRT look, the plain fallback and key repeat |
+| `app.rs` | Running the game in the window: loading, key bindings, sound, timing and the command-line modes |
 
 Design choices:
 

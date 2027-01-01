@@ -7,7 +7,8 @@
 //! - `graphics`: decoding bitplane graphics into images
 //! - `render`: drawing a match onto a framebuffer
 //! - `sound`: the original sound driver and an Amiga sound-chip emulation
-//! - `app`: window, keyboard and timing
+//! - `window`: the window on the GPU, the CRT look and the keyboard
+//! - `app`: running the game in the window, with sound and timing
 
 mod app;
 mod config;
@@ -22,6 +23,7 @@ mod render;
 #[cfg(test)]
 mod simulation_tests;
 mod sound;
+mod window;
 
 use std::process::ExitCode;
 

@@ -1,0 +1,27 @@
+# A PAL television, tuned for the game: guest.r's crt-guest-advanced-pal
+# with its settings changed.
+#reference "crt/crt-guest-advanced-pal.slangp"
+
+# How the picture arrives: 1 RF, 2 composite, 3 S-Video, 4 SCART.
+PAL_FILT = "1.0"
+
+# The tube: PAL's phosphors and a slot mask.
+CP = "0.0"
+shadowMask = "6.0"
+masksize = "1.0"
+maskstr = "0.35"
+slotmask = "0.45"
+slotmask1 = "0.45"
+double_slot = "2.0"
+
+# Light lost to the mask given back, with a little glow.
+brightboost = "1.55"
+brightboost1 = "1.25"
+glow = "0.12"
+halation = "0.05"
+
+# Scanlines softer than the shader's own.
+beam_min = "1.0"
+beam_max = "0.85"
+scanline1 = "4.0"
+scanline2 = "6.0"

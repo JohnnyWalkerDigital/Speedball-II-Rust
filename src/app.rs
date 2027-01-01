@@ -4,10 +4,7 @@
 use std::error::Error;
 use std::path::Path;
 use std::rc::Rc;
-use std::thread;
 use std::time::{Duration, Instant};
-
-use minifb::{Key, KeyRepeat, Scale, Window, WindowOptions};
 
 use crate::config::Config;
 use crate::content::{self, ContentSource, OriginalFiles, Originals, Pack};
@@ -27,39 +24,50 @@ use crate::menu::host::{Button, ButtonEvent, Closed, Control, Host, SoundBank};
 use crate::menu::intro::{self, IntroAssets};
 use crate::menu::play::{run_match, Controls};
 use crate::menu::ram::MenuRam;
-use crate::menu::ui::{Ui, SCREEN_HEIGHT, SCREEN_WIDTH};
+use crate::menu::ui::Ui;
 use crate::render::MatchRenderer;
 use crate::sound::data::{SoundContent, SoundData};
 use crate::sound::SoundOutput;
+use crate::window::keys::KeyEvent;
+use crate::window::{self, Key, Window};
 
 const WINDOW_TITLE: &str = "Speedball 2";
 
 const BINDINGS: &[(Key, Button)] = &[
-    (Key::Up, Button::Joystick(Side::Team1, Control::Up)),
-    (Key::Down, Button::Joystick(Side::Team1, Control::Down)),
-    (Key::Left, Button::Joystick(Side::Team1, Control::Left)),
-    (Key::Right, Button::Joystick(Side::Team1, Control::Right)),
+    (Key::ArrowUp, Button::Joystick(Side::Team1, Control::Up)),
+    (Key::ArrowDown, Button::Joystick(Side::Team1, Control::Down)),
+    (Key::ArrowLeft, Button::Joystick(Side::Team1, Control::Left)),
+    (
+        Key::ArrowRight,
+        Button::Joystick(Side::Team1, Control::Right),
+    ),
     (Key::Space, Button::Joystick(Side::Team1, Control::Fire)),
-    (Key::RightCtrl, Button::Joystick(Side::Team1, Control::Fire)),
-    (Key::W, Button::Joystick(Side::Team2, Control::Up)),
-    (Key::S, Button::Joystick(Side::Team2, Control::Down)),
-    (Key::A, Button::Joystick(Side::Team2, Control::Left)),
-    (Key::D, Button::Joystick(Side::Team2, Control::Right)),
-    (Key::LeftShift, Button::Joystick(Side::Team2, Control::Fire)),
-    (Key::LeftCtrl, Button::Joystick(Side::Team2, Control::Fire)),
+    (
+        Key::ControlRight,
+        Button::Joystick(Side::Team1, Control::Fire),
+    ),
+    (Key::KeyW, Button::Joystick(Side::Team2, Control::Up)),
+    (Key::KeyS, Button::Joystick(Side::Team2, Control::Down)),
+    (Key::KeyA, Button::Joystick(Side::Team2, Control::Left)),
+    (Key::KeyD, Button::Joystick(Side::Team2, Control::Right)),
+    (Key::ShiftLeft, Button::Joystick(Side::Team2, Control::Fire)),
+    (
+        Key::ControlLeft,
+        Button::Joystick(Side::Team2, Control::Fire),
+    ),
     (Key::Escape, Button::Escape),
-    (Key::P, Button::Pause),
-    (Key::N, Button::Step),
-    (Key::F, Button::FastForward),
-    (Key::Key1, Button::Number(1)),
-    (Key::Key2, Button::Number(2)),
-    (Key::Key3, Button::Number(3)),
-    (Key::Key4, Button::Number(4)),
-    (Key::Key5, Button::Number(5)),
-    (Key::Key6, Button::Number(6)),
-    (Key::Key7, Button::Number(7)),
-    (Key::Key8, Button::Number(8)),
-    (Key::Key9, Button::Number(9)),
+    (Key::KeyP, Button::Pause),
+    (Key::KeyN, Button::Step),
+    (Key::KeyF, Button::FastForward),
+    (Key::Digit1, Button::Number(1)),
+    (Key::Digit2, Button::Number(2)),
+    (Key::Digit3, Button::Number(3)),
+    (Key::Digit4, Button::Number(4)),
+    (Key::Digit5, Button::Number(5)),
+    (Key::Digit6, Button::Number(6)),
+    (Key::Digit7, Button::Number(7)),
+    (Key::Digit8, Button::Number(8)),
+    (Key::Digit9, Button::Number(9)),
 ];
 
 /// Saves the Amiga sound samples as WAV files.
@@ -218,7 +226,7 @@ fn play_one_match(
         game.teams.team2.full_name.to_display_string()
     );
     println!("{title} (seed {})", config.seed);
-    let mut host = WindowHost::open(config.scale, &title, sound)?;
+    let mut host = WindowHost::open(config, &title, sound)?;
     let mut ui = Ui::new(&mut host);
     let mut sped_up = false;
     let controls = Controls {
@@ -242,7 +250,7 @@ fn play_with_menus(
     intro: Option<IntroAssets>,
     sound: Option<SoundBanks>,
 ) -> Result<(), Box<dyn Error>> {
-    let mut host = WindowHost::open(config.scale, WINDOW_TITLE, sound)?;
+    let mut host = WindowHost::open(config, WINDOW_TITLE, sound)?;
     let mut ui = Ui::new(&mut host);
     if let Some(intro) = &intro {
         if intro::run(&mut ui, intro).is_err() {
@@ -338,27 +346,12 @@ struct WindowHost {
 }
 
 impl WindowHost {
-    fn open(scale: u8, title: &str, sound: Option<SoundBanks>) -> Result<Self, minifb::Error> {
-        let scale = match scale {
-            1 => Scale::X1,
-            2 => Scale::X2,
-            8 => Scale::X8,
-            _ => Scale::X4,
-        };
-        let mut window = Window::new(
-            title,
-            SCREEN_WIDTH,
-            SCREEN_HEIGHT,
-            WindowOptions {
-                scale,
-                ..WindowOptions::default()
-            },
-        )?;
-        // We pace frames ourselves.
-        window.set_target_fps(0);
-        // Roughly the usual Windows key repeat.
-        window.set_key_repeat_delay(0.5);
-        window.set_key_repeat_rate(0.033);
+    fn open(config: &Config, title: &str, sound: Option<SoundBanks>) -> Result<Self, String> {
+        let window = Window::open(window::Options {
+            title: title.to_string(),
+            scale: config.scale,
+            look: config.look.clone(),
+        })?;
         Ok(Self {
             window,
             sound,
@@ -367,47 +360,39 @@ impl WindowHost {
             next_frame: Instant::now(),
         })
     }
+}
 
-    /// Key presses and releases since the last frame. Held keys repeat, as
-    /// the match controls rely on.
-    fn button_events(&self) -> Vec<ButtonEvent> {
-        let fresh = self.window.get_keys_pressed(KeyRepeat::No);
-        let mut events = Vec::new();
-        for key in self.window.get_keys_pressed(KeyRepeat::Yes) {
-            for &(_, button) in BINDINGS.iter().filter(|(k, _)| *k == key) {
-                events.push(ButtonEvent {
-                    button,
-                    pressed: true,
-                    repeat: !fresh.contains(&key),
-                });
-            }
+/// The game's buttons for a key's presses and release.
+fn button_events(events: Vec<KeyEvent<Key>>) -> Vec<ButtonEvent> {
+    let mut buttons = Vec::new();
+    for event in events {
+        let (key, make): (Key, &dyn Fn(Button) -> ButtonEvent) = match event {
+            KeyEvent::Pressed { key, repeat } => (key, &move |button| ButtonEvent {
+                button,
+                pressed: true,
+                repeat,
+            }),
+            KeyEvent::Released(key) => (key, &ButtonEvent::release),
+        };
+        for &(_, button) in BINDINGS.iter().filter(|(k, _)| *k == key) {
+            buttons.push(make(button));
         }
-        for key in self.window.get_keys_released() {
-            for &(_, button) in BINDINGS.iter().filter(|(k, _)| *k == key) {
-                events.push(ButtonEvent::release(button));
-            }
-        }
-        events
     }
+    buttons
 }
 
 impl Host for WindowHost {
     fn show(&mut self, frame: &Canvas, wait: Duration) -> Result<Vec<ButtonEvent>, Closed> {
-        if !self.window.is_open() {
-            return Err(Closed);
-        }
-        self.window
-            .update_with_buffer(frame.pixels(), frame.width(), frame.height())
-            .map_err(|_| Closed)?;
-        let events = self.button_events();
-
         self.next_frame += wait;
         let now = Instant::now();
-        match self.next_frame.checked_duration_since(now) {
-            Some(wait) => thread::sleep(wait),
-            None => self.next_frame = now, // Running late: don't try to catch up.
+        if self.next_frame < now {
+            self.next_frame = now; // Running late: don't try to catch up.
         }
-        Ok(events)
+        let events = self
+            .window
+            .show(frame, self.next_frame)
+            .map_err(|window::Closed| Closed)?;
+        Ok(button_events(events))
     }
 
     fn play_sound(&mut self, sound: Sound) {
