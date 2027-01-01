@@ -15,38 +15,64 @@ is copyright The Bitmap Brothers/Rebellion.**
 
 ## Getting started
 
-You need [Rust](https://www.rust-lang.org/tools/install) 1.90 or later, and
-an image of your own copy of the original Amiga disk as a `.ipf` file, as
-imaged by the Software Preservation Society (SPS).
+This project is the game's engine. Your disk is the game. You need both.
 
-The port reads SPS releases 180, 1876 and 2897 of the Amiga disk, which are
-European, and 2006, which is American. The file can have any name: the
-game finds it by its extension. If there are several `.ipf` files, it uses
-the first European one, or the one `--disk <file>` names.
+**1. Get your game disk ready.** You need your own copy of the original Amiga
+game, saved on your computer as a file ending in `.ipf`.
 
-Put it in the `originals` folder of this project (git ignores it there):
+**2. Install Rust.** This is the free tool that builds the game. Follow the
+steps at [rust-lang.org](https://www.rust-lang.org/tools/install), and say yes
+to anything else it asks to install.
+
+**3. Download this project.** Press the green **Code** button at the top of
+this page, choose **Download ZIP**, and open the file to unpack it.
+
+**4. Put your disk in.** Inside the project's folder, make a new folder called
+`originals`. Put your `.ipf` file in it. Its name doesn't matter.
 
 ```
-speedball2-rs/
+Speedball-II-Rust/
 └── originals/
-    └── Speedball2.ipf
+    └── your-disk.ipf
 ```
 
-To keep them somewhere else, run the game with `--data <folder>`. The tests
-always look in `originals`.
-
-The project builds without the disk image. Without it the game stops with a
-message saying so, and the tests that need it are skipped.
-
-## Running
+**5. Play!** Open the app called Terminal (on a Mac) or PowerShell (on
+Windows). Type `cd` and a space, drag the project's folder onto the window,
+and press Enter. Then type this and press Enter:
 
 ```bash
 cargo run --release
 ```
 
-starts fullscreen with the intro (fire or space skips it), then the main
-menu.
-`--mode` skips both and plays one match:
+The first time takes a while, as it builds the game. After that it's quick.
+
+### How to play
+
+| | Keyboard | Controller |
+| --- | --- | --- |
+| Move | Arrow keys | D-pad or left stick |
+| Fire, or choose in a menu | Space | A (Cross) |
+| Pause a match | P | Start |
+| Go back, or quit from the main menu | Esc | Back (Share, Create, -) |
+
+Press fire to skip the intro. A second player can use W A S D and Left Shift,
+or a second controller.
+
+### If it doesn't work
+
+- **"command not found: cargo"**: close the terminal, open a new one, and try
+  again. If that doesn't help, go back to step 2.
+- **"could not find `Cargo.toml`"**: the terminal is in the wrong folder. Do
+  the `cd` part of step 5 again.
+- **"no Amiga disk image"** or **"cannot read"**: the game can't find your
+  disk. Check step 4, and that the file ends in `.ipf`.
+- **You'd rather have a window than the whole screen**: type
+  `cargo run --release -- --window`.
+
+## Options
+
+The game starts fullscreen with the intro, then the main menu. `--mode` skips
+both and plays one match:
 
 ```bash
 cargo run --release -- --mode two-players --team2 5
@@ -82,6 +108,23 @@ frees its place.
 
 With `--mode knockout`, both teams are computer controlled until you touch a
 team's controls.
+
+### Disks
+
+The port reads SPS releases 180, 1876 and 2897 of the Amiga disk, which are
+European, and 2006, which is American (SPS is the Software Preservation
+Society, whose format `.ipf` is). If there are several `.ipf` files in
+`originals`, it uses the first European one, or the one `--disk <file>`
+names. `--data <folder>` looks in another folder; the tests always look in
+`originals`.
+
+The project builds without a disk, which git ignores, and the tests that need
+one are skipped.
+
+### Building
+
+Rust 1.90 or later is needed. On Linux, so are the development files for ALSA
+and udev (`libasound2-dev` and `libudev-dev` on Debian and Ubuntu).
 
 ## Asset packs
 
@@ -370,6 +413,9 @@ does not have.
 ## The CRT look
 
 The game is shown as on a PAL television, with scanlines and a slot mask.
+The visuals are designed to match the look approved by Dan Malone, the
+game's artist, as seen in the book *The Bitmap Brothers Universe*.
+
 `window/` draws on the GPU (`winit` and `wgpu`), and
 [librashader](https://github.com/SnowflakePowered/librashader) runs
 guest.r's `crt-guest-advanced-pal` shader.
@@ -380,10 +426,10 @@ guest.r's `crt-guest-advanced-pal` shader.
   in whole multiples.
 - `--shader <file.slangp>` uses any other RetroArch preset, such as those in
   libretro's [slang-shaders](https://github.com/libretro/slang-shaders).
-- The oranges and reds are softened by 40% first (`window/oranges.rs`), as
-  a CRT look deepens colours. That was chosen to match the pictures in the
-  book *The Bitmap Brothers Universe*. `--soften-oranges <0-100>` changes
-  it; 0 leaves them alone, as `--crt off` always does.
+- To match the book, the oranges and reds are softened by 40% first
+  (`window/oranges.rs`), as a CRT look deepens colours.
+  `--soften-oranges <0-100>` changes it; 0 leaves them alone, as `--crt off`
+  always does.
 - The settings are in `shaders/tv-rf.slangp`, and the other `tv-*.slangp`
   build on it. They keep the picture about as bright as a CRT would. From
   1600 lines of picture (fullscreen on a Retina screen, or a 4x window) the
