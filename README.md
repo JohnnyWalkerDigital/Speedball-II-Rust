@@ -27,7 +27,7 @@ to anything else it asks to install.
 **3. Download this project.** Press the green **Code** button at the top of
 this page, choose **Download ZIP**, and open the file to unpack it.
 
-**4. Put your disk in.** Inside the project's folder, make a new folder called
+**4. Put your disk in.** Inside the project's folder is a folder called
 `originals`. Put your `.ipf` file in it. Its name doesn't matter.
 
 ```
@@ -71,43 +71,41 @@ or a second controller.
 
 ## Options
 
-The game starts fullscreen with the intro, then the main menu. `--mode` skips
-both and plays one match:
+To change how the game starts, add one or more of these to the end of
+`cargo run --release --` (the last two dashes matter):
+
+| To | Add |
+| --- | --- |
+| Play in a window | `--window` |
+| Play without sound | `--mute` |
+| Play as on an old TV's aerial socket | `--crt rf` |
+| Play with plain, sharp pixels | `--crt off` |
+| Change how soft the oranges and reds are | `--soften-oranges 40`, from 0 (strongest) to 100 (greyest) |
+| Ignore controllers | `--no-gamepad` |
+| Skip the menus and play one match | `--mode knockout`, `two-players`, `practice` or `demo` |
+
+For example, a two-player match in a window:
 
 ```bash
-cargo run --release -- --mode two-players --team2 5
+cargo run --release -- --window --mode two-players
 ```
 
-Options (`--help` lists them all): `--mode knockout|two-players|practice|demo`,
-`--team1/--team2 <0-15>` (with `--mode`), `--seed <n>` (same seed, same
-matches), `--window` (start in a window), `--scale 1|2|4|8` (the same, at
-that size), `--crt rgb|rf|off`, `--shader <file>`,
-`--soften-oranges <0-100>`, `--data <dir>`, `--mute`, `--no-gamepad`.
+With `--mode knockout`, the computer plays both teams until you touch a team's
+controls. `cargo run --release -- --help` lists every option.
 
-| Keys | Action |
-| --- | --- |
-| Arrows + Space / Right Ctrl | Team 1 (and the menus) |
-| W A S D + Left Shift / Left Ctrl | Team 2 |
-| P / N / F | In a match: pause / step one frame / fast forward |
-| F | In a league or cup match as team manager: speed up / back to normal (the original's) |
-| 1-9 | During a goal replay: save it to that slot |
-| Esc | Leave a match or menu for the main menu; during a goal replay, end it; on the main menu, quit |
-| Ctrl+Cmd+F on a Mac, F11 elsewhere | Switch fullscreen on or off |
+### More controls
 
-Controllers work beside the keyboard, and can be plugged in at any time. The
-first one used is team 1 (and the menus), the next team 2; unplugging one
-frees its place.
+| | Keyboard | Controller |
+| --- | --- | --- |
+| Fast forward a match | F | Right shoulder (RB, R1) |
+| Save a goal replay while it plays | 1 to 9 | |
+| Step one frame while paused | N | |
+| Switch fullscreen on or off | Ctrl+Cmd+F on a Mac, F11 elsewhere | |
 
-| Controller | Action |
-| --- | --- |
-| D-pad or left stick | Move |
-| A (Cross) | Fire: the Amiga's joystick had only one button |
-| Start | Pause |
-| Right shoulder (RB, R1) | F: fast forward, or the original's speed up |
-| Back (Share, Create, -) | Esc |
-
-With `--mode knockout`, both teams are computer controlled until you touch a
-team's controls.
+Right Ctrl is fire too, and Left Ctrl for the second player. The first
+controller used is player one's, and the next is player two's. You can plug
+them in at any time. In a league or cup match as team manager, F is the
+original's own speed-up.
 
 ### Disks
 
